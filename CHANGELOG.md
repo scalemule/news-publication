@@ -1,3 +1,7 @@
+## 0.0.132
+
+- The newsletter bar's Google and Apple buttons read "Sign up with Google" and "Sign up with Apple" (were "Subscribe with Google" and "Continue with Apple"). Apple permits only Sign in, Sign up or Continue on its button. `NewsletterBarLabels` gains an optional `appleButton`; sites that override `googleButton` keep their own text.
+
 ## 0.0.125
 
 - Requires `@scalemule/react` 0.0.29 (peer, dev and dependency pins). `PublicationCommunityMapPage` passes the atlas config through unchanged, so a publication's `places` and `focusPlace` reach the city guide: a "Neighborhoods" row, neighborhood labels on the map, and a map that opens centred on the focused neighborhood. Pages without `places` are unchanged.
