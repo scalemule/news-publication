@@ -13,6 +13,7 @@ const targeted = new Set([
   "toys-interactions.js", "toys-interactions.cjs",
   "reader-sso-client.js", "reader-sso-client.cjs",
   "newsletter-bar.js", "newsletter-bar.cjs",
+  "reader-alerts.js", "reader-alerts.cjs",
   "ads-metrics.js", "ads-metrics.cjs",
 ]);
 

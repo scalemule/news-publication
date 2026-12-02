@@ -223,6 +223,13 @@ export const COOKIE_CATEGORIES: CookieCategoryDefinition[] = [
         type: "HTTP Cookie",
       },
       {
+        name: "sm_reader_alerts_v1",
+        provider: "First-Party",
+        purpose: "Remembers in this browser whether alerts are on or declined, and up to three recent stories per section, so we invite you to alerts at most rarely. It is never sent to us.",
+        duration: "Until you clear it (stories: 30 days)",
+        type: "Local Storage",
+      },
+      {
         name: "audio_narration_speed",
         provider: "First-Party",
         purpose: "Stores your preferred audio player playback rate (e.g. 1.0x, 1.25x).",
