@@ -54,11 +54,11 @@ describe("NewsletterBar", () => {
   it("offers Google and email with consent fine print", () => {
     render(<NewsletterBar publicationName="Lazy Tensor" trigger={immediate} />);
     expect(screen.getByText("The Lazy Tensor briefing")).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Subscribe with Google/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Sign up with Google/ })).toBeTruthy();
     expect(screen.getByLabelText("Email address")).toBeTruthy();
     expect(screen.getByText(/By subscribing you agree to receive Lazy Tensor emails/)).toBeTruthy();
     // The Google button carries what it does for screen readers, including the reader account.
-    expect(screen.getByRole("button", { name: /Subscribe with Google/ }).getAttribute("aria-describedby")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Sign up with Google/ }).getAttribute("aria-describedby")).toBeTruthy();
     expect(screen.getByText(/Creates or signs in to your free Lazy Tensor reader account/)).toBeTruthy();
     expect(screen.getByText(/with Google you also get a free reader account/)).toBeTruthy();
   });
@@ -67,7 +67,7 @@ describe("NewsletterBar", () => {
     const events: NewsletterBarEvent[] = [];
     fetchMock.mockResolvedValue({ ok: true, json: async () => ({ url: "https://api.ledvery.com/authorize?x=1" }) });
     render(<NewsletterBar publicationName="Lazy Tensor" pathname="/news/the-story" trigger={immediate} onEvent={(e) => events.push(e)} />);
-    await act(async () => { fireEvent.click(screen.getByRole("button", { name: /Subscribe with Google/ })); });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: /Sign up with Google/ })); });
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe("/api/news/ledvery-start");
     expect(JSON.parse(init.body)).toEqual({ provider: "google", subscribe: true, consent: true, returnTo: "/news/the-story" });
@@ -78,12 +78,19 @@ describe("NewsletterBar", () => {
     const events: NewsletterBarEvent[] = [];
     fetchMock.mockResolvedValue({ ok: true, json: async () => ({ url: "https://api.ledvery.com/authorize?x=1" }) });
     render(<NewsletterBar appleSignIn publicationName="Lazy Tensor" pathname="/news/the-story" trigger={immediate} onEvent={(e) => events.push(e)} />);
-    await act(async () => { fireEvent.click(screen.getByRole("button", { name: /Continue with Apple/ })); });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: /Sign up with Apple/ })); });
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe("/api/news/ledvery-start");
     expect(JSON.parse(init.body)).toEqual({ provider: "apple", subscribe: true, consent: true, returnTo: "/news/the-story" });
     expect(assign).toHaveBeenCalledWith("https://api.ledvery.com/authorize?x=1");
     expect(events).toContainEqual({ name: "signup_started", channel: "apple" });
+  });
+
+  it("Google and Apple ask for the same thing", () => {
+    render(<NewsletterBar appleSignIn publicationName="Lazy Tensor" trigger={immediate} />);
+    expect(screen.getByRole("button", { name: "Sign up with Google" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Sign up with Apple" })).toBeTruthy();
+    expect(screen.queryByText(/Subscribe with Google|Continue with/)).toBeNull();
   });
 
   it("email sign-up posts consent with placement and story, then asks the reader to confirm", async () => {

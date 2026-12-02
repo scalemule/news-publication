@@ -35,6 +35,8 @@ export interface NewsletterBarLabels {
   title(publicationName: string): ReactNode;
   googleButton: string;
   googleBusy: string;
+  /** Apple allows only "Sign in with", "Sign up with" or "Continue with" Apple on its button. */
+  appleButton?: string;
   /** Read to screen-reader users with the Google button. */
   googleDescription(publicationName: string): string;
   emailLabel: string;
@@ -59,8 +61,9 @@ export interface NewsletterBarLabels {
 
 export const NEWSLETTER_BAR_LABELS_EN: NewsletterBarLabels = {
   title: (name) => <>The {name} briefing</>,
-  googleButton: "Subscribe with Google",
+  googleButton: "Sign up with Google",
   googleBusy: "Opening Google…",
+  appleButton: "Sign up with Apple",
   googleDescription: (name) => `Creates or signs in to your free ${name} reader account and subscribes you to ${name} emails. Unsubscribe anytime.`,
   emailLabel: "Email address",
   emailPlaceholder: "Your email",
@@ -69,7 +72,7 @@ export const NEWSLETTER_BAR_LABELS_EN: NewsletterBarLabels = {
   invalidEmail: "Enter a valid email address.",
   tryAgain: "Please try again.",
   consent: (name, withGoogle) => `By subscribing you agree to receive ${name} emails${withGoogle ? "; with Google you also get a free reader account" : ""}. Unsubscribe anytime.`,
-  accountConsent: (name) => `Continuing with a sign-in provider creates or opens your free reader account and subscribes you to ${name} emails. Unsubscribe anytime.`,
+  accountConsent: (name) => `Signing up with a sign-in provider creates or opens your free reader account and subscribes you to ${name} emails. Unsubscribe anytime.`,
   privacy: "Privacy",
   useEmailInstead: "Use email instead",
   emailToggle: "Or sign up with email",
@@ -124,7 +127,7 @@ export interface NewsletterBarProps {
   confirmed?: boolean;
   /** A localStorage key whose value "1" marks this browser as subscribed. */
   subscribedStorageKey?: string;
-  /** Offer "Continue with Google" through Ledvery. Default true. */
+  /** Offer Google sign-up through Ledvery. Default true. */
   googleSignIn?: boolean;
   /** Offer Apple for this publication’s explicit newsletter opt-in. Default false. */
   appleSignIn?: boolean;
@@ -225,7 +228,7 @@ export function NewsletterBar({
       />
     : null;
   const apple = appleSignIn && !sent
-    ? <LedveryButton provider="apple" subscribe startPath={startPath} returnTo={path}
+    ? <LedveryButton provider="apple" subscribe label={labels.appleButton} startPath={startPath} returnTo={path}
         description={labels.googleDescription(publicationName)}
         classNames={{ wrapper: "sm-newsletter-bar__google", button: "sm-newsletter-bar__google-button", fine: "sm-conversion-bar__sr", error: "sm-newsletter-bar__error" }}
         onStart={() => emit({ name: "signup_started", channel: "apple" })} />
