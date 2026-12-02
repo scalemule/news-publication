@@ -14,6 +14,7 @@ export default defineConfig({
     "reader-sso": "src/reader-sso.ts",
     "reader-sso-client": "src/reader-sso-client.tsx",
     "newsletter-bar": "src/newsletter-bar.tsx",
+    "reader-alerts": "src/reader-alerts.tsx",
     toys: "src/toys.ts",
     "toys-view": "src/toys-view.tsx",
     "toys-forms": "src/toys-forms.tsx",

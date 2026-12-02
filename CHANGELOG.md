@@ -1,3 +1,7 @@
+## 0.0.133
+
+- `@scalemule/news-publication/reader-alerts`: `ReaderAlerts` (a quiet bell in a story that becomes an invitation after three stories of one section, a line after a newsletter sign-up, and the account page's link to alert settings) and `ReaderAlertsMark` (layout; remembers that a reader has alerts and passes it to sister papers as a URL fragment). Papers never ask the browser for notification permission: the network's alerts page does, after the reader presses "Turn on". Import `reader-alerts.css`. The functional cookie list names the new local storage entry.
+
 ## 0.0.132
 
 - The newsletter bar's Google and Apple buttons read "Sign up with Google" and "Sign up with Apple" (were "Subscribe with Google" and "Continue with Apple"). Apple permits only Sign in, Sign up or Continue on its button. `NewsletterBarLabels` gains an optional `appleButton`; sites that override `googleButton` keep their own text.

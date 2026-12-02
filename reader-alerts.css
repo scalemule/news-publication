@@ -1,0 +1,14 @@
+/* ScaleMule News Publication - ReaderAlerts. Uses the paper's own type and ink. */
+.sm-reader-alerts { font-family: var(--pub-sans, system-ui, -apple-system, "Segoe UI", sans-serif); color: inherit; margin: 28px 0; }
+.sm-reader-alerts h2 { font: 600 22px/1.3 var(--pub-serif, Georgia, "Times New Roman", serif); margin: 0 0 8px; }
+.sm-reader-alerts p { font-size: 16px; line-height: 1.55; margin: 0 0 14px; }
+.sm-reader-alerts--invite { padding: 22px 0; border-top: 1px solid currentColor; border-bottom: 1px solid currentColor; }
+.sm-reader-alerts--quiet { margin: 20px 0; }
+.sm-reader-alerts--quiet a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: inherit; font-size: 16px; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.sm-reader-alerts__bell { flex: none; }
+.sm-reader-alerts__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; }
+.sm-reader-alerts a.sm-reader-alerts__button { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 20px; border: 1px solid currentColor; color: inherit; font-size: 16px; font-weight: 600; text-decoration: none; }
+.sm-reader-alerts a.sm-reader-alerts__button:hover { text-decoration: underline; text-underline-offset: 4px; }
+.sm-reader-alerts__later { appearance: none; min-height: 44px; padding: 8px 4px; border: 0; background: transparent; color: inherit; font: inherit; font-size: 16px; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.sm-reader-alerts a:focus-visible, .sm-reader-alerts__later:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+@media print { .sm-reader-alerts { display: none; } }
