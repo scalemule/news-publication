@@ -416,6 +416,18 @@ export const localPublications: readonly PublicationNetworkItem[] = [
     aboutIntro:
       "Mountain View Tribune is an independent local publication devoted to the neighborhoods, schools, small businesses, and civic life of the City of Mountain View. From City Council decisions, Mountain View Whisman and MVLA schools, and North Bayshore redevelopment to Castro Street dining, Shoreline at Mountain View, Stevens Creek Trail, and neighborhood traditions, we deliver clear, neighborly journalism that keeps Mountain View residents informed and connected.",
   },
+  {
+    slug: "paloaltowire",
+    name: "Palo Alto Wire",
+    url: "https://paloaltowire.com",
+    area: "Palo Alto · University Ave · California Ave",
+    center: { lat: 37.44, lng: -122.14 },
+    slogan: "Local stories. Stronger communities.",
+    description:
+      "Independent local news covering Palo Alto, University Avenue, Professorville, California Avenue, Midtown, Barron Park, PAUSD schools, local businesses, and Mid-Peninsula civic life.",
+    aboutIntro:
+      "Palo Alto Wire is an independent local publication devoted to the neighborhoods, schools, small businesses, and civic life of the City of Palo Alto. From City Council decisions, Palo Alto Unified schools, and Caltrain corridor planning to University Avenue, California Avenue, Professorville, Midtown, Barron Park, and the Baylands and Foothills preserves, we deliver clear, neighborly journalism that keeps Palo Alto residents informed and connected.",
+  },
 ] as const;
 
 export const listedPublications: readonly PublicationNetworkItem[] = localPublications.filter(
