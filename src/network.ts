@@ -404,6 +404,18 @@ export const localPublications: readonly PublicationNetworkItem[] = [
     aboutIntro:
       "Fremont Daily is an independent local publication devoted to the neighborhoods, schools, businesses, and civic life of the City of Fremont. From City Council decisions, Fremont Unified schools, and Warm Springs innovation to historic Niles, Mission San Jose, Irvington, Centerville, Lake Elizabeth, and Mission Peak, we deliver clear, neighborly journalism that keeps Fremont residents informed and connected.",
   },
+  {
+    slug: "mountainviewtribune",
+    name: "Mountain View Tribune",
+    url: "https://mountainviewtribune.com",
+    area: "Mountain View · Castro Street · North Bayshore",
+    center: { lat: 37.39, lng: -122.08 },
+    slogan: "Local stories. Stronger communities.",
+    description:
+      "Independent local news covering Mountain View, Castro Street, North Bayshore, Shoreline, Cuesta Park, Whisman, local schools, businesses, and city civic life.",
+    aboutIntro:
+      "Mountain View Tribune is an independent local publication devoted to the neighborhoods, schools, small businesses, and civic life of the City of Mountain View. From City Council decisions, Mountain View Whisman and MVLA schools, and North Bayshore redevelopment to Castro Street dining, Shoreline at Mountain View, Stevens Creek Trail, and neighborhood traditions, we deliver clear, neighborly journalism that keeps Mountain View residents informed and connected.",
+  },
 ] as const;
 
 export const listedPublications: readonly PublicationNetworkItem[] = localPublications.filter(
