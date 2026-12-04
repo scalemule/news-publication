@@ -356,6 +356,18 @@ export const localPublications: readonly PublicationNetworkItem[] = [
     aboutIntro:
       "Half Moon Bay News is an independent local publication devoted to the coastal towns, harbors, farms, and neighborhoods of the San Mateo County Coastside. From historic Main Street in Half Moon Bay and the working waterfront of Pillar Point Harbor and Princeton-by-the-Sea to El Granada, Miramar, Moss Beach, Montara, San Gregorio, and Pescadero, we report on municipal decisions, coastal stewardship, schools, Highway 1 and Route 92 infrastructure, and the residents, fishermen, farmers, and small businesses who shape life along the coast. We provide clear, constructive journalism that helps Coastside neighbors stay informed, connected, and engaged in the communities they call home.",
   },
+  {
+    slug: "blackhawkweekly",
+    name: "Blackhawk Weekly",
+    url: "https://blackhawkweekly.com",
+    area: "Blackhawk · Diablo · Camino Tassajara",
+    center: { lat: 37.82, lng: -121.91 },
+    slogan: "Local stories. Stronger communities.",
+    description:
+      "Independent hyperlocal news covering Blackhawk, Diablo, Camino Tassajara, local schools, Blackhawk Plaza businesses, and Mount Diablo foothills community life.",
+    aboutIntro:
+      "Blackhawk Weekly is an independent local publication devoted to the neighborhoods, families, schools, and businesses of Blackhawk, Diablo, and the Camino Tassajara corridor at the foot of Mount Diablo. From Blackhawk Plaza, the Blackhawk Museum, and Tassajara Valley open space to San Ramon Valley Unified schools, county land-use decisions, wildfire readiness, and neighborhood traditions, we deliver clear, neighborly journalism that keeps Blackhawk residents informed and connected.",
+  },
 ] as const;
 
 export const listedPublications: readonly PublicationNetworkItem[] = localPublications.filter(
