@@ -392,6 +392,18 @@ export const localPublications: readonly PublicationNetworkItem[] = [
     aboutIntro:
       "Alameda Weekly is an independent local publication devoted to the neighborhoods, schools, small businesses, and civic life of the Island of Alameda and Bay Farm Island. From City Council decisions, Alameda Unified schools, and the transformation of Alameda Point to Park Street and Webster Street merchants, ferry transit, Crown Memorial State Beach, and neighborhood traditions, we deliver clear, neighborly journalism that keeps Alameda residents informed and connected.",
   },
+  {
+    slug: "fremontdaily",
+    name: "Fremont Daily",
+    url: "https://fremontdaily.com",
+    area: "Fremont · Niles · Mission San Jose · Warm Springs",
+    center: { lat: 37.55, lng: -121.99 },
+    slogan: "Local stories. Stronger communities.",
+    description:
+      "Independent local news covering Fremont, Niles, Mission San Jose, Warm Springs, Irvington, Centerville, Ardenwood, local schools, businesses, and city civic life.",
+    aboutIntro:
+      "Fremont Daily is an independent local publication devoted to the neighborhoods, schools, businesses, and civic life of the City of Fremont. From City Council decisions, Fremont Unified schools, and Warm Springs innovation to historic Niles, Mission San Jose, Irvington, Centerville, Lake Elizabeth, and Mission Peak, we deliver clear, neighborly journalism that keeps Fremont residents informed and connected.",
+  },
 ] as const;
 
 export const listedPublications: readonly PublicationNetworkItem[] = localPublications.filter(

@@ -1,3 +1,7 @@
+## 0.0.137
+
+- Add **Fremont Daily** (`fremontdaily.com`) to the Bay Area News Network publication directory, proximity menus, hostname checks, and reader handoff helpers.
+
 ## 0.0.136
 
 - Add **Alameda Weekly** (`alamedaweekly.com`) to the Bay Area News Network publication directory, proximity menus, hostname checks, and reader handoff helpers.
