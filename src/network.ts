@@ -368,6 +368,18 @@ export const localPublications: readonly PublicationNetworkItem[] = [
     aboutIntro:
       "Blackhawk Weekly is an independent local publication devoted to the neighborhoods, families, schools, and businesses of Blackhawk, Diablo, and the Camino Tassajara corridor at the foot of Mount Diablo. From Blackhawk Plaza, the Blackhawk Museum, and Tassajara Valley open space to San Ramon Valley Unified schools, county land-use decisions, wildfire readiness, and neighborhood traditions, we deliver clear, neighborly journalism that keeps Blackhawk residents informed and connected.",
   },
+  {
+    slug: "moragaweekly",
+    name: "Moraga Weekly",
+    url: "https://moragaweekly.com",
+    area: "Moraga · Rheem Valley · Canyon",
+    center: { lat: 37.84, lng: -122.13 },
+    slogan: "Local stories. Stronger communities.",
+    description:
+      "Independent hyperlocal news covering Moraga, Rheem Valley, Campolindo, Saint Mary's College, Canyon, local schools, and town civic life.",
+    aboutIntro:
+      "Moraga Weekly is an independent local publication devoted to the neighborhoods, schools, businesses, and civic life of the Town of Moraga and nearby Canyon. From Moraga Town Council decisions, Moraga Commons, and Rheem Valley shopping centers to Saint Mary's College, Campolindo High School, wildfire preparedness, and open-space trails, we deliver clear, neighborly journalism that keeps Moraga residents informed and connected.",
+  },
 ] as const;
 
 export const listedPublications: readonly PublicationNetworkItem[] = localPublications.filter(
