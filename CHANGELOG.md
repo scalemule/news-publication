@@ -1,3 +1,7 @@
+## 0.0.134
+
+- Add **Blackhawk Weekly** (`blackhawkweekly.com`) to the Bay Area News Network publication directory, proximity menus, hostname checks, and reader handoff helpers.
+
 ## 0.0.133
 
 - `@scalemule/news-publication/reader-alerts`: `ReaderAlerts` (a quiet bell in a story that becomes an invitation after three stories of one section, a line after a newsletter sign-up, and the account page's link to alert settings) and `ReaderAlertsMark` (layout; remembers that a reader has alerts and passes it to sister papers as a URL fragment). Papers never ask the browser for notification permission: the network's alerts page does, after the reader presses "Turn on". Import `reader-alerts.css`. The functional cookie list names the new local storage entry.
