@@ -380,6 +380,18 @@ export const localPublications: readonly PublicationNetworkItem[] = [
     aboutIntro:
       "Moraga Weekly is an independent local publication devoted to the neighborhoods, schools, businesses, and civic life of the Town of Moraga and nearby Canyon. From Moraga Town Council decisions, Moraga Commons, and Rheem Valley shopping centers to Saint Mary's College, Campolindo High School, wildfire preparedness, and open-space trails, we deliver clear, neighborly journalism that keeps Moraga residents informed and connected.",
   },
+  {
+    slug: "alamedaweekly",
+    name: "Alameda Weekly",
+    url: "https://alamedaweekly.com",
+    area: "Alameda · Bay Farm Island",
+    center: { lat: 37.77, lng: -122.24 },
+    slogan: "Local stories. Stronger communities.",
+    description:
+      "Independent local news covering Alameda, Bay Farm Island, Park Street and Webster Street businesses, Alameda Point, schools, shoreline parks, and island civic life.",
+    aboutIntro:
+      "Alameda Weekly is an independent local publication devoted to the neighborhoods, schools, small businesses, and civic life of the Island of Alameda and Bay Farm Island. From City Council decisions, Alameda Unified schools, and the transformation of Alameda Point to Park Street and Webster Street merchants, ferry transit, Crown Memorial State Beach, and neighborhood traditions, we deliver clear, neighborly journalism that keeps Alameda residents informed and connected.",
+  },
 ] as const;
 
 export const listedPublications: readonly PublicationNetworkItem[] = localPublications.filter(
