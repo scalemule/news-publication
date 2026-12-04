@@ -22,8 +22,8 @@ describe("publication network", () => {
     expect(NETWORK_PARENT.principles.length).toBe(6);
   });
 
-  it("includes all 17 publications in the Bay Area network", () => {
-    expect(localPublications.length).toBe(17);
+  it("includes all 18 publications in the Bay Area network", () => {
+    expect(localPublications.length).toBe(18);
     const slugs = localPublications.map((p) => p.slug);
     expect(slugs[0]).toBe("lazytensor"); // the technology title opens the network bar
     expect(slugs).toContain("bayareachronicle");
@@ -42,11 +42,12 @@ describe("publication network", () => {
     expect(slugs).toContain("halfmoonbaynews");
     expect(slugs).toContain("blackhawkweekly");
     expect(slugs).toContain("moragaweekly");
+    expect(slugs).toContain("alamedaweekly");
   });
 
   it("filters listed and community publications correctly", () => {
-    expect(listedPublications.length).toBe(17);
-    expect(communityPublications.length).toBe(15); // excludes bayareachronicle and the topical title
+    expect(listedPublications.length).toBe(18);
+    expect(communityPublications.length).toBe(16); // excludes bayareachronicle and the topical title
     expect(communityPublications.some((p) => p.slug === "bayareachronicle")).toBe(false);
     expect(communityPublications.some((p) => p.slug === "lazytensor")).toBe(false);
     expect(communityPublications.some((p) => p.slug === "sfwall")).toBe(true);
@@ -54,6 +55,7 @@ describe("publication network", () => {
     expect(communityPublications.some((p) => p.slug === "halfmoonbaynews")).toBe(true);
     expect(communityPublications.some((p) => p.slug === "blackhawkweekly")).toBe(true);
     expect(communityPublications.some((p) => p.slug === "moragaweekly")).toBe(true);
+    expect(communityPublications.some((p) => p.slug === "alamedaweekly")).toBe(true);
     expect(communityPublications.some((p) => p.slug === "napagate")).toBe(true);
     expect(topicalPublications.map((p) => p.slug)).toEqual(["lazytensor"]);
     expect(findPublicationBySlug("lazytensor")?.kind).toBe("topical");
@@ -64,22 +66,23 @@ describe("publication network", () => {
     const order = (slug: string) => publicationsByProximity(slug).map((p) => p.slug);
     expect(order("concordchronicle")).toEqual([
       "lazytensor", "concordchronicle", "walnutcreektimes", "diablovalleynews", "alamoweekly", "lamorindapost", "danvilletimes",
-      "blackhawkweekly", "moragaweekly", "sanramontimes", "eastbaypost", "trivalleyweekly", "sfwall", "halfmoonbaynews", "sanjosewall", "bayareachronicle", "napagate",
+      "blackhawkweekly", "moragaweekly", "sanramontimes", "eastbaypost", "alamedaweekly", "trivalleyweekly", "sfwall", "halfmoonbaynews", "sanjosewall", "bayareachronicle", "napagate",
     ]);
-    expect(order("sfwall").slice(0, 4)).toEqual(["lazytensor", "sfwall", "eastbaypost", "moragaweekly"]);
+    expect(order("sfwall").slice(0, 4)).toEqual(["lazytensor", "sfwall", "eastbaypost", "alamedaweekly"]);
     expect(order("sanjosewall").slice(0, 4)).toEqual(["lazytensor", "sanjosewall", "trivalleyweekly", "sanramontimes"]);
-    expect(order("halfmoonbaynews").slice(0, 4)).toEqual(["lazytensor", "halfmoonbaynews", "sfwall", "eastbaypost"]);
+    expect(order("halfmoonbaynews").slice(0, 4)).toEqual(["lazytensor", "halfmoonbaynews", "sfwall", "alamedaweekly"]);
     expect(order("blackhawkweekly").slice(0, 4)).toEqual(["lazytensor", "blackhawkweekly", "sanramontimes", "danvilletimes"]);
     expect(order("moragaweekly").slice(0, 4)).toEqual(["lazytensor", "moragaweekly", "lamorindapost", "alamoweekly"]);
+    expect(order("alamedaweekly").slice(0, 4)).toEqual(["lazytensor", "alamedaweekly", "eastbaypost", "moragaweekly"]);
     expect(order("sanramontimes").slice(0, 4)).toEqual(["lazytensor", "sanramontimes", "blackhawkweekly", "danvilletimes"]);
     // Napa Gate's own menu still opens with Lazy Tensor and itself, then its nearest neighbours.
     expect(order("napagate")).toEqual([
       "lazytensor", "napagate", "concordchronicle", "walnutcreektimes", "lamorindapost", "moragaweekly", "diablovalleynews", "alamoweekly",
-      "eastbaypost", "danvilletimes", "sfwall", "blackhawkweekly", "sanramontimes", "trivalleyweekly", "halfmoonbaynews", "sanjosewall", "bayareachronicle",
+      "eastbaypost", "alamedaweekly", "danvilletimes", "sfwall", "blackhawkweekly", "sanramontimes", "trivalleyweekly", "halfmoonbaynews", "sanjosewall", "bayareachronicle",
     ]);
     expect(order("lazytensor")).toEqual([
       "lazytensor", "concordchronicle", "walnutcreektimes", "lamorindapost", "alamoweekly", "danvilletimes", "sanramontimes",
-      "diablovalleynews", "trivalleyweekly", "eastbaypost", "sfwall", "sanjosewall", "halfmoonbaynews", "blackhawkweekly", "moragaweekly", "bayareachronicle", "napagate",
+      "diablovalleynews", "trivalleyweekly", "eastbaypost", "sfwall", "sanjosewall", "halfmoonbaynews", "blackhawkweekly", "moragaweekly", "alamedaweekly", "bayareachronicle", "napagate",
     ]);
     for (const publication of listedPublications) {
       const menu = order(publication.slug);
@@ -116,8 +119,8 @@ describe("publication network", () => {
     expect(url).toContain("https://alamoweekly.com/");
   });
 
-  it("builds fixed handoff URLs for all 17 network publications", () => {
-    expect(localPublications).toHaveLength(17);
+  it("builds fixed handoff URLs for all 18 network publications", () => {
+    expect(localPublications).toHaveLength(18);
     for (const publication of localPublications) {
       expect(getNetworkReaderHandoffUrl(publication.slug)).toBe(`${publication.url}/api/news/network-handoff`);
     }
@@ -125,7 +128,7 @@ describe("publication network", () => {
     expect(getNetworkReaderHandoffUrl("https://evil.test")).toBeNull();
   });
 
-  it("identifies network hostnames across all 17 publications", () => {
+  it("identifies network hostnames across all 18 publications", () => {
     expect(isNetworkHostname("lazytensor.com")).toBe(true);
     expect(isNetworkHostname("www.lazytensor.com")).toBe(true);
     expect(isNetworkHostname("bayareachronicle.com")).toBe(true);
@@ -145,6 +148,7 @@ describe("publication network", () => {
     expect(isNetworkHostname("halfmoonbaynews.com")).toBe(true);
     expect(isNetworkHostname("blackhawkweekly.com")).toBe(true);
     expect(isNetworkHostname("moragaweekly.com")).toBe(true);
+    expect(isNetworkHostname("alamedaweekly.com")).toBe(true);
     expect(isNetworkHostname("preview.napsite.com")).toBe(true);
 
     expect(isNetworkHostname("google.com")).toBe(false);
