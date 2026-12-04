@@ -1,3 +1,7 @@
+## 0.0.135
+
+- Add **Moraga Weekly** (`moragaweekly.com`) to the Bay Area News Network publication directory, proximity menus, hostname checks, and reader handoff helpers.
+
 ## 0.0.134
 
 - Add **Blackhawk Weekly** (`blackhawkweekly.com`) to the Bay Area News Network publication directory, proximity menus, hostname checks, and reader handoff helpers.
