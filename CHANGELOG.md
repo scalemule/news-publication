@@ -1,3 +1,7 @@
+## 0.0.144
+
+- Add **Atherton News** (`athertonnews.com`) to the Bay Area News Network publication directory, proximity menus, hostname checks, and reader handoff helpers.
+
 ## 0.0.143
 
 - Add **Fresno Gate** (`fresnogate.com`) to the Bay Area News Network publication directory, proximity menus, hostname checks, and reader handoff helpers.
