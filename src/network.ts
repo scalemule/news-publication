@@ -536,6 +536,18 @@ export const localPublications: readonly PublicationNetworkItem[] = [
     aboutIntro:
       "Sausalito Weekly is an independent local publication devoted to the neighborhoods, schools, waterfront businesses, and civic life of Sausalito and Southern Marin. From City Council decisions, Sausalito Marin City schools, and ferry and Richardson Bay waterfront stewardship to Bridgeway, Caledonia Street, Marinship studios, the Floating Homes community, and Marin Headlands trails, we deliver clear, neighborly journalism that keeps Sausalito residents informed and connected.",
   },
+  {
+    slug: "millvalleyweekly",
+    name: "Mill Valley Weekly",
+    url: "https://millvalleyweekly.com",
+    area: "Mill Valley · Homestead Valley · Tam Valley",
+    center: { lat: 37.91, lng: -122.55 },
+    slogan: "Local stories. Stronger communities.",
+    description:
+      "Independent local news covering Mill Valley, Depot Plaza, Sycamore Park, Blithedale Canyon, Homestead Valley, Tamalpais Valley, Tam Junction, Strawberry, Corte Madera, Mount Tamalpais, and Southern Marin civic life.",
+    aboutIntro:
+      "Mill Valley Weekly is an independent local publication devoted to the neighborhoods, schools, small businesses, and civic life of Mill Valley and Southern Marin. From City Council decisions, Mill Valley and Tamalpais Union schools, and wildfire resilience to Old Mill Park, Depot Plaza, Sweetwater Music Hall, the Mill Valley Film Festival, and Mount Tamalpais trails, we deliver clear, neighborly journalism that keeps Mill Valley residents informed and connected.",
+  },
 ] as const;
 
 export const listedPublications: readonly PublicationNetworkItem[] = localPublications.filter(
