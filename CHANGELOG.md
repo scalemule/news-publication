@@ -1,3 +1,7 @@
+## 0.0.149
+
+- Add **Mill Valley Weekly** (`millvalleyweekly.com`) to the Bay Area News Network publication directory, proximity menus, hostname checks, and reader handoff helpers.
+
 ## 0.0.148
 
 - Add **Sausalito Weekly** (`sausalitoweekly.com`) to the Bay Area News Network publication directory, proximity menus, hostname checks, and reader handoff helpers.
