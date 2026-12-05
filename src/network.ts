@@ -512,6 +512,18 @@ export const localPublications: readonly PublicationNetworkItem[] = [
     aboutIntro:
       "Berkeley Chronicle is an independent local publication devoted to the neighborhoods, schools, small businesses, and civic life of the City of Berkeley. From City Council decisions, Berkeley Unified schools, and UC Berkeley town-gown reporting to North Shattuck, Elmwood, Fourth Street, Tilden Regional Park, and neighborhood traditions, we deliver clear, neighborly journalism that keeps Berkeley residents informed and connected.",
   },
+  {
+    slug: "oaklandvoice",
+    name: "Oakland Voice",
+    url: "https://oaklandvoice.com",
+    area: "Oakland · Temescal · Rockridge · Lake Merritt",
+    center: { lat: 37.81, lng: -122.27 },
+    slogan: "Local stories. Stronger communities.",
+    description:
+      "Independent local news covering Oakland, Temescal, Rockridge, Lake Merritt, Piedmont Avenue, Jack London Square, Fruitvale, Montclair, Grand Lake, Piedmont, Emeryville, local schools, and Alameda County civic life.",
+    aboutIntro:
+      "Oakland Voice is an independent local publication devoted to the neighborhoods, schools, small businesses, and civic life of the City of Oakland. From City Council decisions, Oakland Unified schools, and Port of Oakland and transit reporting to Lake Merritt, Temescal, Rockridge, Jack London Square, Fruitvale, Montclair, and neighborhood traditions, we deliver clear, neighborly journalism that keeps Oakland residents informed and connected.",
+  },
 ] as const;
 
 export const listedPublications: readonly PublicationNetworkItem[] = localPublications.filter(
