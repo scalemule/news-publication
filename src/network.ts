@@ -524,6 +524,18 @@ export const localPublications: readonly PublicationNetworkItem[] = [
     aboutIntro:
       "Oakland Voice is an independent local publication devoted to the neighborhoods, schools, small businesses, and civic life of the City of Oakland. From City Council decisions, Oakland Unified schools, and Port of Oakland and transit reporting to Lake Merritt, Temescal, Rockridge, Jack London Square, Fruitvale, Montclair, and neighborhood traditions, we deliver clear, neighborly journalism that keeps Oakland residents informed and connected.",
   },
+  {
+    slug: "sausalitoweekly",
+    name: "Sausalito Weekly",
+    url: "https://sausalitoweekly.com",
+    area: "Sausalito · Marin City · Southern Marin",
+    center: { lat: 37.86, lng: -122.49 },
+    slogan: "Local stories. Stronger communities.",
+    description:
+      "Independent local news covering Sausalito, Bridgeway, Caledonia Street, Old Town, Hurricane Gulch, Marinship, the Floating Homes waterfront, Marin City, Mill Valley, and Southern Marin civic life.",
+    aboutIntro:
+      "Sausalito Weekly is an independent local publication devoted to the neighborhoods, schools, waterfront businesses, and civic life of Sausalito and Southern Marin. From City Council decisions, Sausalito Marin City schools, and ferry and Richardson Bay waterfront stewardship to Bridgeway, Caledonia Street, Marinship studios, the Floating Homes community, and Marin Headlands trails, we deliver clear, neighborly journalism that keeps Sausalito residents informed and connected.",
+  },
 ] as const;
 
 export const listedPublications: readonly PublicationNetworkItem[] = localPublications.filter(
