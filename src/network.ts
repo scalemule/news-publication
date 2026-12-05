@@ -440,6 +440,18 @@ export const localPublications: readonly PublicationNetworkItem[] = [
     aboutIntro:
       "Redwood City Post is an independent local publication devoted to the neighborhoods, schools, small businesses, and civic life of Redwood City. From City Council and San Mateo County decisions, Redwood City and Sequoia Union schools, and Port of Redwood City updates to Courthouse Square, Redwood Shores, Emerald Hills, Mount Carmel, and Bair Island, we deliver clear, neighborly journalism that keeps Redwood City residents informed and connected.",
   },
+  {
+    slug: "sunnyvaletribune",
+    name: "Sunnyvale Tribune",
+    url: "https://sunnyvaletribune.com",
+    area: "Sunnyvale · Murphy Avenue · Heritage District",
+    center: { lat: 37.37, lng: -122.04 },
+    slogan: "Local stories. Stronger communities.",
+    description:
+      "Independent local news covering Sunnyvale, Historic Murphy Avenue, Heritage District, Lakewood, Ponderosa, Cherry Chase, Moffett Park, local schools, businesses, and Silicon Valley civic life.",
+    aboutIntro:
+      "Sunnyvale Tribune is an independent local publication devoted to the neighborhoods, schools, small businesses, and civic life of the City of Sunnyvale. From City Council decisions, Sunnyvale, Cupertino Union, and Fremont Union schools, and Moffett Park transformation to Historic Murphy Avenue, Baylands Park, Ortega Park, and neighborhood traditions, we deliver clear, neighborly journalism that keeps Sunnyvale residents informed and connected.",
+  },
 ] as const;
 
 export const listedPublications: readonly PublicationNetworkItem[] = localPublications.filter(

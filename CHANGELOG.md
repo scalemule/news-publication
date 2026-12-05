@@ -1,3 +1,7 @@
+## 0.0.141
+
+- Add **Sunnyvale Tribune** (`sunnyvaletribune.com`) to the Bay Area News Network publication directory, proximity menus, hostname checks, and reader handoff helpers.
+
 ## 0.0.140
 
 - Add **Redwood City Post** (`redwoodcitypost.com`) to the Bay Area News Network publication directory, proximity menus, hostname checks, and reader handoff helpers.
