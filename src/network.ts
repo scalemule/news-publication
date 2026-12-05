@@ -428,6 +428,18 @@ export const localPublications: readonly PublicationNetworkItem[] = [
     aboutIntro:
       "Palo Alto Wire is an independent local publication devoted to the neighborhoods, schools, small businesses, and civic life of the City of Palo Alto. From City Council decisions, Palo Alto Unified schools, and Caltrain corridor planning to University Avenue, California Avenue, Professorville, Midtown, Barron Park, and the Baylands and Foothills preserves, we deliver clear, neighborly journalism that keeps Palo Alto residents informed and connected.",
   },
+  {
+    slug: "redwoodcitypost",
+    name: "Redwood City Post",
+    url: "https://redwoodcitypost.com",
+    area: "Redwood City · Courthouse Square · Redwood Shores",
+    center: { lat: 37.49, lng: -122.23 },
+    slogan: "Local stories. Stronger communities.",
+    description:
+      "Independent local news covering Redwood City, Courthouse Square, Redwood Shores, Emerald Hills, Woodside Plaza, Mount Carmel, Port of Redwood City, local schools, and San Mateo County civic life.",
+    aboutIntro:
+      "Redwood City Post is an independent local publication devoted to the neighborhoods, schools, small businesses, and civic life of Redwood City. From City Council and San Mateo County decisions, Redwood City and Sequoia Union schools, and Port of Redwood City updates to Courthouse Square, Redwood Shores, Emerald Hills, Mount Carmel, and Bair Island, we deliver clear, neighborly journalism that keeps Redwood City residents informed and connected.",
+  },
 ] as const;
 
 export const listedPublications: readonly PublicationNetworkItem[] = localPublications.filter(
