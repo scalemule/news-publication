@@ -476,6 +476,18 @@ export const localPublications: readonly PublicationNetworkItem[] = [
     aboutIntro:
       "Fresno Gate is an independent local publication devoted to the neighborhoods, schools, small businesses, and civic life of Fresno and Fresno County. From City Council and county decisions, Fresno Unified and Clovis Unified schools, and water and agriculture reporting to Tower District arts, Woodward Park, Fig Garden, Downtown Fresno, and neighborhood traditions, we deliver clear, neighborly journalism that keeps Fresno-area residents informed and connected.",
   },
+  {
+    slug: "athertonnews",
+    name: "Atherton News",
+    url: "https://athertonnews.com",
+    area: "Atherton · Lindenwood · West Atherton",
+    center: { lat: 37.46, lng: -122.20 },
+    slogan: "Local stories. Stronger communities.",
+    description:
+      "Independent local news covering the Town of Atherton, Lindenwood, West Atherton, Lloyden Park, Holbrook-Palmer Park, local schools, real estate, and Mid-Peninsula civic life.",
+    aboutIntro:
+      "Atherton News is an independent local publication devoted to the neighborhoods, schools, public spaces, and civic life of the Town of Atherton. From Town Council decisions, Menlo Park City, Las Lomitas, and Sequoia Union schools, and public works to Holbrook-Palmer Park, Atherton Civic Center and Library, Lindenwood, West Atherton, and Mid-Peninsula traditions, we deliver clear, neighborly journalism that keeps Atherton residents informed and connected.",
+  },
 ] as const;
 
 export const listedPublications: readonly PublicationNetworkItem[] = localPublications.filter(
