@@ -452,6 +452,18 @@ export const localPublications: readonly PublicationNetworkItem[] = [
     aboutIntro:
       "Sunnyvale Tribune is an independent local publication devoted to the neighborhoods, schools, small businesses, and civic life of the City of Sunnyvale. From City Council decisions, Sunnyvale, Cupertino Union, and Fremont Union schools, and Moffett Park transformation to Historic Murphy Avenue, Baylands Park, Ortega Park, and neighborhood traditions, we deliver clear, neighborly journalism that keeps Sunnyvale residents informed and connected.",
   },
+  {
+    slug: "menloparkwire",
+    name: "Menlo Park Wire",
+    url: "https://menloparkwire.com",
+    area: "Menlo Park · Santa Cruz Ave · Belle Haven",
+    center: { lat: 37.45, lng: -122.18 },
+    slogan: "Local stories. Stronger communities.",
+    description:
+      "Independent local news covering Menlo Park, Santa Cruz Avenue, Allied Arts, Sharon Heights, The Willows, Belle Haven, local schools, businesses, and Mid-Peninsula civic life.",
+    aboutIntro:
+      "Menlo Park Wire is an independent local publication devoted to the neighborhoods, schools, small businesses, and civic life of the City of Menlo Park. From City Council decisions, Menlo Park City and Ravenswood schools, and Belle Haven Community Campus programs to Santa Cruz Avenue dining, Allied Arts Guild, Bedwell Bayfront Park, and neighborhood traditions, we deliver clear, neighborly journalism that keeps Menlo Park residents informed and connected.",
+  },
 ] as const;
 
 export const listedPublications: readonly PublicationNetworkItem[] = localPublications.filter(
