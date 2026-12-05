@@ -1,3 +1,7 @@
+## 0.0.147
+
+- Add **Oakland Voice** (`oaklandvoice.com`) to the Bay Area News Network publication directory, proximity menus, hostname checks, and reader handoff helpers.
+
 ## 0.0.146
 
 - Add **Berkeley Chronicle** (`berkeleychronicle.com`) to the Bay Area News Network publication directory, proximity menus, hostname checks, and reader handoff helpers.
