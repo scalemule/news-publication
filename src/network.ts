@@ -464,6 +464,18 @@ export const localPublications: readonly PublicationNetworkItem[] = [
     aboutIntro:
       "Menlo Park Wire is an independent local publication devoted to the neighborhoods, schools, small businesses, and civic life of the City of Menlo Park. From City Council decisions, Menlo Park City and Ravenswood schools, and Belle Haven Community Campus programs to Santa Cruz Avenue dining, Allied Arts Guild, Bedwell Bayfront Park, and neighborhood traditions, we deliver clear, neighborly journalism that keeps Menlo Park residents informed and connected.",
   },
+  {
+    slug: "fresnogate",
+    name: "Fresno Gate",
+    url: "https://fresnogate.com",
+    area: "Fresno · Tower District · Clovis",
+    center: { lat: 36.75, lng: -119.77 },
+    slogan: "Local stories. Stronger communities.",
+    description:
+      "Independent local news covering Fresno, Tower District, Woodward Park, Fig Garden, Sunnyside, River Park, Clovis, Sanger, local schools, businesses, and Fresno County civic life.",
+    aboutIntro:
+      "Fresno Gate is an independent local publication devoted to the neighborhoods, schools, small businesses, and civic life of Fresno and Fresno County. From City Council and county decisions, Fresno Unified and Clovis Unified schools, and water and agriculture reporting to Tower District arts, Woodward Park, Fig Garden, Downtown Fresno, and neighborhood traditions, we deliver clear, neighborly journalism that keeps Fresno-area residents informed and connected.",
+  },
 ] as const;
 
 export const listedPublications: readonly PublicationNetworkItem[] = localPublications.filter(
