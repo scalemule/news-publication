@@ -488,6 +488,18 @@ export const localPublications: readonly PublicationNetworkItem[] = [
     aboutIntro:
       "Atherton News is an independent local publication devoted to the neighborhoods, schools, public spaces, and civic life of the Town of Atherton. From Town Council decisions, Menlo Park City, Las Lomitas, and Sequoia Union schools, and public works to Holbrook-Palmer Park, Atherton Civic Center and Library, Lindenwood, West Atherton, and Mid-Peninsula traditions, we deliver clear, neighborly journalism that keeps Atherton residents informed and connected.",
   },
+  {
+    slug: "morganhillpost",
+    name: "Morgan Hill Post",
+    url: "https://morganhillpost.com",
+    area: "Morgan Hill · San Martin · South County",
+    center: { lat: 37.13, lng: -121.65 },
+    slogan: "Local stories. Stronger communities.",
+    description:
+      "Independent local news covering Morgan Hill, Downtown Monterey Road, Jackson Oaks, Paradise Valley, Holiday Lake Estates, San Martin, Gilroy, local schools, wineries, and South Santa Clara County civic life.",
+    aboutIntro:
+      "Morgan Hill Post is an independent local publication devoted to the neighborhoods, schools, small businesses, and civic life of Morgan Hill and South Santa Clara County. From City Council decisions, Morgan Hill Unified schools, and Anderson Dam and water infrastructure to Downtown Monterey Road dining, El Toro Peak trails, Santa Clara Valley wineries, and neighborhood traditions, we deliver clear, neighborly journalism that keeps Morgan Hill residents informed and connected.",
+  },
 ] as const;
 
 export const listedPublications: readonly PublicationNetworkItem[] = localPublications.filter(
