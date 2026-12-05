@@ -22,8 +22,8 @@ describe("publication network", () => {
     expect(NETWORK_PARENT.principles.length).toBe(6);
   });
 
-  it("includes all 31 publications in the Bay Area network", () => {
-    expect(localPublications.length).toBe(31);
+  it("includes all 32 publications in the Bay Area network", () => {
+    expect(localPublications.length).toBe(32);
     const slugs = localPublications.map((p) => p.slug);
     expect(slugs[0]).toBe("lazytensor"); // the technology title opens the network bar
     expect(slugs).toContain("bayareachronicle");
@@ -56,11 +56,12 @@ describe("publication network", () => {
     expect(slugs).toContain("oaklandvoice");
     expect(slugs).toContain("sausalitoweekly");
     expect(slugs).toContain("millvalleyweekly");
+    expect(slugs).toContain("larkspurnews");
   });
 
   it("filters listed and community publications correctly", () => {
-    expect(listedPublications.length).toBe(31);
-    expect(communityPublications.length).toBe(29); // excludes bayareachronicle and the topical title
+    expect(listedPublications.length).toBe(32);
+    expect(communityPublications.length).toBe(30); // excludes bayareachronicle and the topical title
     expect(communityPublications.some((p) => p.slug === "bayareachronicle")).toBe(false);
     expect(communityPublications.some((p) => p.slug === "lazytensor")).toBe(false);
     expect(communityPublications.some((p) => p.slug === "sfwall")).toBe(true);
@@ -82,6 +83,7 @@ describe("publication network", () => {
     expect(communityPublications.some((p) => p.slug === "oaklandvoice")).toBe(true);
     expect(communityPublications.some((p) => p.slug === "sausalitoweekly")).toBe(true);
     expect(communityPublications.some((p) => p.slug === "millvalleyweekly")).toBe(true);
+    expect(communityPublications.some((p) => p.slug === "larkspurnews")).toBe(true);
     expect(communityPublications.some((p) => p.slug === "napagate")).toBe(true);
     expect(topicalPublications.map((p) => p.slug)).toEqual(["lazytensor"]);
     expect(findPublicationBySlug("lazytensor")?.kind).toBe("topical");
@@ -92,7 +94,7 @@ describe("publication network", () => {
     const order = (slug: string) => publicationsByProximity(slug).map((p) => p.slug);
     expect(order("concordchronicle")).toEqual([
       "lazytensor", "concordchronicle", "walnutcreektimes", "diablovalleynews", "alamoweekly", "lamorindapost", "danvilletimes",
-      "blackhawkweekly", "moragaweekly", "sanramontimes", "berkeleychronicle", "oaklandvoice", "eastbaypost", "alamedaweekly", "trivalleyweekly", "sausalitoweekly", "sfwall", "fremontdaily", "millvalleyweekly", "redwoodcitypost", "athertonnews", "menloparkwire", "paloaltowire", "mountainviewtribune", "sunnyvaletribune", "halfmoonbaynews", "sanjosewall", "morganhillpost", "fresnogate", "bayareachronicle", "napagate",
+      "blackhawkweekly", "moragaweekly", "sanramontimes", "berkeleychronicle", "oaklandvoice", "eastbaypost", "alamedaweekly", "trivalleyweekly", "sausalitoweekly", "sfwall", "fremontdaily", "larkspurnews", "millvalleyweekly", "redwoodcitypost", "athertonnews", "menloparkwire", "paloaltowire", "mountainviewtribune", "sunnyvaletribune", "halfmoonbaynews", "sanjosewall", "morganhillpost", "fresnogate", "bayareachronicle", "napagate",
     ]);
     expect(order("sfwall").slice(0, 4)).toEqual(["lazytensor", "sfwall", "sausalitoweekly", "eastbaypost"]);
     expect(order("sanjosewall").slice(0, 4)).toEqual(["lazytensor", "sanjosewall", "sunnyvaletribune", "mountainviewtribune"]);
@@ -110,18 +112,19 @@ describe("publication network", () => {
     expect(order("morganhillpost").slice(0, 4)).toEqual(["lazytensor", "morganhillpost", "sanjosewall", "sunnyvaletribune"]);
     expect(order("berkeleychronicle").slice(0, 4)).toEqual(["lazytensor", "berkeleychronicle", "oaklandvoice", "eastbaypost"]);
     expect(order("oaklandvoice").slice(0, 4)).toEqual(["lazytensor", "oaklandvoice", "eastbaypost", "alamedaweekly"]);
-    expect(order("sausalitoweekly").slice(0, 4)).toEqual(["lazytensor", "sausalitoweekly", "millvalleyweekly", "sfwall"]);
-    expect(order("millvalleyweekly").slice(0, 4)).toEqual(["lazytensor", "millvalleyweekly", "sausalitoweekly", "sfwall"]);
+    expect(order("sausalitoweekly").slice(0, 4)).toEqual(["lazytensor", "sausalitoweekly", "millvalleyweekly", "larkspurnews"]);
+    expect(order("millvalleyweekly").slice(0, 4)).toEqual(["lazytensor", "millvalleyweekly", "larkspurnews", "sausalitoweekly"]);
+    expect(order("larkspurnews").slice(0, 4)).toEqual(["lazytensor", "larkspurnews", "millvalleyweekly", "sausalitoweekly"]);
     expect(order("fresnogate").slice(0, 4)).toEqual(["lazytensor", "fresnogate", "morganhillpost", "sanjosewall"]);
     expect(order("sanramontimes").slice(0, 4)).toEqual(["lazytensor", "sanramontimes", "blackhawkweekly", "danvilletimes"]);
     // Napa Gate's own menu still opens with Lazy Tensor and itself, then its nearest neighbours.
     expect(order("napagate")).toEqual([
-      "lazytensor", "napagate", "concordchronicle", "walnutcreektimes", "berkeleychronicle", "millvalleyweekly", "lamorindapost", "sausalitoweekly", "moragaweekly", "diablovalleynews", "oaklandvoice", "alamoweekly",
+      "lazytensor", "napagate", "larkspurnews", "concordchronicle", "walnutcreektimes", "berkeleychronicle", "millvalleyweekly", "lamorindapost", "sausalitoweekly", "moragaweekly", "diablovalleynews", "oaklandvoice", "alamoweekly",
       "eastbaypost", "alamedaweekly", "danvilletimes", "sfwall", "blackhawkweekly", "sanramontimes", "trivalleyweekly", "fremontdaily", "redwoodcitypost", "athertonnews", "halfmoonbaynews", "menloparkwire", "paloaltowire", "mountainviewtribune", "sunnyvaletribune", "sanjosewall", "morganhillpost", "fresnogate", "bayareachronicle",
     ]);
     expect(order("lazytensor")).toEqual([
       "lazytensor", "concordchronicle", "walnutcreektimes", "lamorindapost", "alamoweekly", "danvilletimes", "sanramontimes",
-      "diablovalleynews", "trivalleyweekly", "eastbaypost", "sfwall", "sanjosewall", "halfmoonbaynews", "blackhawkweekly", "moragaweekly", "alamedaweekly", "fremontdaily", "mountainviewtribune", "paloaltowire", "redwoodcitypost", "sunnyvaletribune", "menloparkwire", "fresnogate", "athertonnews", "morganhillpost", "berkeleychronicle", "oaklandvoice", "sausalitoweekly", "millvalleyweekly", "bayareachronicle", "napagate",
+      "diablovalleynews", "trivalleyweekly", "eastbaypost", "sfwall", "sanjosewall", "halfmoonbaynews", "blackhawkweekly", "moragaweekly", "alamedaweekly", "fremontdaily", "mountainviewtribune", "paloaltowire", "redwoodcitypost", "sunnyvaletribune", "menloparkwire", "fresnogate", "athertonnews", "morganhillpost", "berkeleychronicle", "oaklandvoice", "sausalitoweekly", "millvalleyweekly", "larkspurnews", "bayareachronicle", "napagate",
     ]);
     for (const publication of listedPublications) {
       const menu = order(publication.slug);
@@ -158,8 +161,8 @@ describe("publication network", () => {
     expect(url).toContain("https://alamoweekly.com/");
   });
 
-  it("builds fixed handoff URLs for all 31 network publications", () => {
-    expect(localPublications).toHaveLength(31);
+  it("builds fixed handoff URLs for all 32 network publications", () => {
+    expect(localPublications).toHaveLength(32);
     for (const publication of localPublications) {
       expect(getNetworkReaderHandoffUrl(publication.slug)).toBe(`${publication.url}/api/news/network-handoff`);
     }
@@ -167,7 +170,7 @@ describe("publication network", () => {
     expect(getNetworkReaderHandoffUrl("https://evil.test")).toBeNull();
   });
 
-  it("identifies network hostnames across all 31 publications", () => {
+  it("identifies network hostnames across all 32 publications", () => {
     expect(isNetworkHostname("lazytensor.com")).toBe(true);
     expect(isNetworkHostname("www.lazytensor.com")).toBe(true);
     expect(isNetworkHostname("bayareachronicle.com")).toBe(true);
@@ -201,6 +204,7 @@ describe("publication network", () => {
     expect(isNetworkHostname("oaklandvoice.com")).toBe(true);
     expect(isNetworkHostname("sausalitoweekly.com")).toBe(true);
     expect(isNetworkHostname("millvalleyweekly.com")).toBe(true);
+    expect(isNetworkHostname("larkspurnews.com")).toBe(true);
     expect(isNetworkHostname("preview.napsite.com")).toBe(true);
 
     expect(isNetworkHostname("google.com")).toBe(false);

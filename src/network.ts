@@ -548,6 +548,18 @@ export const localPublications: readonly PublicationNetworkItem[] = [
     aboutIntro:
       "Mill Valley Weekly is an independent local publication devoted to the neighborhoods, schools, small businesses, and civic life of Mill Valley and Southern Marin. From City Council decisions, Mill Valley and Tamalpais Union schools, and wildfire resilience to Old Mill Park, Depot Plaza, Sweetwater Music Hall, the Mill Valley Film Festival, and Mount Tamalpais trails, we deliver clear, neighborly journalism that keeps Mill Valley residents informed and connected.",
   },
+  {
+    slug: "larkspurnews",
+    name: "Larkspur News",
+    url: "https://larkspurnews.com",
+    area: "Larkspur · Greenbrae · Kentfield",
+    center: { lat: 37.94, lng: -122.53 },
+    slogan: "Local stories. Stronger communities.",
+    description:
+      "Independent local news covering Larkspur, Magnolia Avenue, Baltimore Canyon, Greenbrae, Bon Air, Larkspur Landing, Kentfield, Corte Madera, local schools, ferry and SMART transit, and Central Marin civic life.",
+    aboutIntro:
+      "Larkspur News is an independent local publication devoted to the neighborhoods, schools, small businesses, and civic life of Larkspur and Central Marin. From City Council decisions, Larkspur-Corte Madera and Tamalpais Union schools, and Golden Gate Ferry and SMART transit to historic Magnolia Avenue, Baltimore Canyon redwoods, Greenbrae, Kentfield, and Marin Country Mart, we deliver clear, neighborly journalism that keeps Larkspur residents informed and connected.",
+  },
 ] as const;
 
 export const listedPublications: readonly PublicationNetworkItem[] = localPublications.filter(

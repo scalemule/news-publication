@@ -1,3 +1,7 @@
+## 0.0.150
+
+- Add **Larkspur News** (`larkspurnews.com`) to the Bay Area News Network publication directory, proximity menus, hostname checks, and reader handoff helpers.
+
 ## 0.0.149
 
 - Add **Mill Valley Weekly** (`millvalleyweekly.com`) to the Bay Area News Network publication directory, proximity menus, hostname checks, and reader handoff helpers.
