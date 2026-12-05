@@ -1,3 +1,7 @@
+## 0.0.142
+
+- Add **Menlo Park Wire** (`menloparkwire.com`) to the Bay Area News Network publication directory, proximity menus, hostname checks, and reader handoff helpers.
+
 ## 0.0.141
 
 - Add **Sunnyvale Tribune** (`sunnyvaletribune.com`) to the Bay Area News Network publication directory, proximity menus, hostname checks, and reader handoff helpers.
