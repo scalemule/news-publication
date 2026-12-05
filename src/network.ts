@@ -500,6 +500,18 @@ export const localPublications: readonly PublicationNetworkItem[] = [
     aboutIntro:
       "Morgan Hill Post is an independent local publication devoted to the neighborhoods, schools, small businesses, and civic life of Morgan Hill and South Santa Clara County. From City Council decisions, Morgan Hill Unified schools, and Anderson Dam and water infrastructure to Downtown Monterey Road dining, El Toro Peak trails, Santa Clara Valley wineries, and neighborhood traditions, we deliver clear, neighborly journalism that keeps Morgan Hill residents informed and connected.",
   },
+  {
+    slug: "berkeleychronicle",
+    name: "Berkeley Chronicle",
+    url: "https://berkeleychronicle.com",
+    area: "Berkeley · Elmwood · North Shattuck",
+    center: { lat: 37.87, lng: -122.27 },
+    slogan: "Local stories. Stronger communities.",
+    description:
+      "Independent local news covering Berkeley, Elmwood, North Shattuck, Fourth Street, Telegraph, Berkeley Hills, Albany, Emeryville, local schools, arts, and North Alameda County civic life.",
+    aboutIntro:
+      "Berkeley Chronicle is an independent local publication devoted to the neighborhoods, schools, small businesses, and civic life of the City of Berkeley. From City Council decisions, Berkeley Unified schools, and UC Berkeley town-gown reporting to North Shattuck, Elmwood, Fourth Street, Tilden Regional Park, and neighborhood traditions, we deliver clear, neighborly journalism that keeps Berkeley residents informed and connected.",
+  },
 ] as const;
 
 export const listedPublications: readonly PublicationNetworkItem[] = localPublications.filter(
