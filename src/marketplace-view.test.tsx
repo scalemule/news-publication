@@ -206,3 +206,31 @@ describe("sourced postings", () => {
     expect(html).toContain('<span class="source">Listed on salesforce.wd12.myworkdayjobs.com · checked Nov 17</span>');
   });
 });
+
+describe("the band for employers", () => {
+  const partnerBand = <aside className="partner-band"><a href="https://www.jobsupa.com/partners/x">Post a job</a></aside>;
+  const count = (html: string, text: string) => html.split(text).length - 1;
+
+  it("is the board's own band unless the paper passes one", () => {
+    expect(count(board(today), "Hiring near Pleasant Hill?")).toBe(1);
+    expect(count(article(today[0]!), "Hiring near Pleasant Hill?")).toBe(1);
+  });
+
+  it("is the paper's band instead, once, on the board and on a job", () => {
+    for (const html of [
+      renderToStaticMarkup(<JobsBoard region="Pleasant Hill" jobs={today} query="" postBand={partnerBand} />),
+      renderToStaticMarkup(<JobArticle job={today[0]!} related={today} region="Pleasant Hill" postBand={partnerBand} />),
+    ]) {
+      expect(html).not.toContain("Hiring near");
+      expect(html).not.toContain('href="/jobs/post"');
+      expect(count(html, 'class="partner-band"')).toBe(1);
+      expect(count(html, "Post a job")).toBe(1);
+    }
+  });
+
+  it("can be left out", () => {
+    const html = renderToStaticMarkup(<JobsBoard region="Pleasant Hill" jobs={today} query="" postBand={null} />);
+    expect(html).not.toContain("Hiring near");
+    expect(html).not.toContain("Post a job");
+  });
+});
