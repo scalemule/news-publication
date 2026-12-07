@@ -12,7 +12,12 @@ const options = {
 };
 const handler = createPublicationCommunityMapsHandler(options);
 const route = ["collections", "halloween-2026"];
-afterEach(() => vi.unstubAllGlobals());
+// Restore console spies too: Vitest 4 hands a later vi.spyOn the spy (and its
+// recorded calls) left over from an earlier test.
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 describe("publication Community Maps boundary", () => {
   it("rejects editorial and arbitrary paths before resolving credentials", async () => {
     const resolve = vi.fn(options.resolve);
