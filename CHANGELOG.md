@@ -1,3 +1,7 @@
+## 0.0.151
+
+- `JobsBoard` and `JobArticle` take an optional `postBand`: the band for employers at the foot of the board and of a job. Omitted, they show their own "Hiring near …? Post a job" band as before; a paper whose jobs run with a partner (JobSupa) passes the partner's band so the page has one; `null` shows none.
+
 ## 0.0.150
 
 - Add **Larkspur News** (`larkspurnews.com`) to the Bay Area News Network publication directory, proximity menus, hostname checks, and reader handoff helpers.

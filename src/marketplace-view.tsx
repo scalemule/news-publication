@@ -1,4 +1,4 @@
-import { Fragment } from "react";
+import { Fragment, type ReactNode } from "react";
 import {
   categoryLabel,
   CLASSIFIED_CATEGORIES,
@@ -44,6 +44,12 @@ type JobsBoardProps = {
   state?: JobsBoardState;
   /** Whether this paper also runs classifieds. */
   classifieds?: boolean;
+  /**
+   * The band for employers at the foot of the board. Omitted, the board shows its own "Hiring near …?
+   * Post a job" band; a paper whose jobs run with a partner passes the partner's band instead, so the
+   * page has one. `null` shows none.
+   */
+  postBand?: ReactNode;
 };
 
 const GROUP_PREVIEW = 6;
@@ -125,7 +131,7 @@ function PostJobBand({ region, classifieds }: { region?: string; classifieds?: b
   );
 }
 
-export function JobsBoard({ region, jobs, query, state, classifieds = true }: JobsBoardProps) {
+export function JobsBoard({ region, jobs, query, state, classifieds = true, postBand }: JobsBoardProps) {
   const board: JobsBoardState = state ?? { ...jobsBoardState(), query };
   const all = dedupeJobs(jobs.map(parseJob));
   const facets = jobFacets(all);
@@ -241,7 +247,7 @@ export function JobsBoard({ region, jobs, query, state, classifieds = true }: Jo
         </div>
       )}
 
-      <PostJobBand region={region} classifieds={classifieds} />
+      {postBand === undefined ? <PostJobBand region={region} classifieds={classifieds} /> : postBand}
     </div>
   );
 }
@@ -255,9 +261,11 @@ type JobArticleProps = {
   paper?: string;
   /** A paper with its own job categories names the category here; it replaces the profession. */
   category?: { label: string; href?: string };
+  /** The band for employers at the foot of the job, as on `JobsBoard`. Omitted, the default band; `null`, none. */
+  postBand?: ReactNode;
 };
 
-export function JobArticle({ job, related = [], region, paper, category }: JobArticleProps) {
+export function JobArticle({ job, related = [], region, paper, category, postBand }: JobArticleProps) {
   const view = parseJob(job);
   const others = relatedJobs(view, dedupeJobs(related.map(parseJob)));
   const applyHref = view.applyUrl ?? (view.applyEmail ? `mailto:${view.applyEmail}?subject=${encodeURIComponent(view.title)}` : undefined);
@@ -355,7 +363,7 @@ export function JobArticle({ job, related = [], region, paper, category }: JobAr
           ) : null}
         </div>
       ) : null}
-      <PostJobBand region={region} />
+      {postBand === undefined ? <PostJobBand region={region} /> : postBand}
     </article>
   );
 }
