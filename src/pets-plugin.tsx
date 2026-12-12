@@ -8,6 +8,7 @@ import {
   petHeadline,
   petPlace,
   shelterPhone,
+  petPhotoSources,
   safePetLink,
   resolvePetCommunity,
   type PetCommunity,
@@ -375,25 +376,53 @@ export function PetStoryPage({
           )}
         </p>
         <h1>{petHeadline(resource)}</h1>
-        {resource.media.map((photo, index) => (
-          <figure key={photo.id}>
-            <picture>
-              <source
-                type="image/webp"
-                srcSet={`${photoUrl(photo.id)}?width=640&format=webp 640w, ${photoUrl(photo.id)}?width=1280&format=webp 1280w`}
-                sizes="(max-width: 850px) 100vw, 800px"
-              />
-              <img
-                src={`${photoUrl(photo.id)}?width=1280&format=jpeg`}
-                alt={photo.caption || c.name}
-                width={1200}
-                height={900}
-                loading={index ? "lazy" : "eager"}
-              />
-            </picture>
-            <figcaption>{photo.attribution}</figcaption>
-          </figure>
-        ))}
+        {resource.media.map((photo, index) => {
+          // The copies ScaleMule Photos made, loaded straight from the CDN.
+          const copies = petPhotoSources(photo);
+          if (copies)
+            return (
+              <figure key={photo.id}>
+                <picture>
+                  {copies.webp && (
+                    <source
+                      type="image/webp"
+                      srcSet={copies.webp}
+                      sizes="(max-width: 850px) 100vw, 800px"
+                    />
+                  )}
+                  <img
+                    src={copies.src}
+                    srcSet={copies.jpeg}
+                    sizes="(max-width: 850px) 100vw, 800px"
+                    alt={photo.caption || c.name}
+                    width={copies.width}
+                    height={copies.height}
+                    loading={index ? "lazy" : "eager"}
+                  />
+                </picture>
+                <figcaption>{photo.attribution}</figcaption>
+              </figure>
+            );
+          return (
+            <figure key={photo.id}>
+              <picture>
+                <source
+                  type="image/webp"
+                  srcSet={`${photoUrl(photo.id)}?width=640&format=webp 640w, ${photoUrl(photo.id)}?width=1280&format=webp 1280w`}
+                  sizes="(max-width: 850px) 100vw, 800px"
+                />
+                <img
+                  src={`${photoUrl(photo.id)}?width=1280&format=jpeg`}
+                  alt={photo.caption || c.name}
+                  width={1200}
+                  height={900}
+                  loading={index ? "lazy" : "eager"}
+                />
+              </picture>
+              <figcaption>{photo.attribution}</figcaption>
+            </figure>
+          );
+        })}
         <p>{c.story}</p>
         {c.personality && <p>{c.personality}</p>}
         {c.activities.length > 0 && (

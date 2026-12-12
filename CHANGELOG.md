@@ -1,3 +1,7 @@
+## 0.0.153
+
+- Pet cards and pet story pages load a photo from the copies ScaleMule Photos made of it, straight from the public CDN, when the card carries them (`media[].url`, `thumb_url`, `renditions.gallery`): `srcset` lists every size Photos made, in WebP and JPEG, with the real width and height. New `petPhotoSources(photo)` and types `PetPhotoCopy`, `PetPhotoSources`. Only `https://cdn-public.scalemule.com/…/anonymous/photos/…` addresses are used; no address is built or guessed. A card without copies (an older record whose copies are still being made) is shown through the site's own photo route as before, so no site change is needed to upgrade. For a share image, pass `petPhotoSources(resource.media[0])?.src` to `petProfileMetadata`.
+
 ## 0.0.152
 
 - Current ScaleMule packages inside this one: `@scalemule/sdk` 0.0.87 (was 0.0.83), `@scalemule/react` 0.0.30 (was 0.0.29, also the optional peer), `@scalemule/compliance` 0.0.9 (was 0.0.8). These are exact pins, so every site on 0.0.151 carried the older copies next to its own. SDK 0.0.87 keeps one anonymous visitor id per browser. No API change in this package.

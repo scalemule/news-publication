@@ -5,6 +5,7 @@ import {
   adoptionAvailability,
   petCredit,
   petHeadline,
+  petPhotoSources,
   petPlace,
   petProfileMetadata,
   petReferences,
@@ -222,6 +223,94 @@ describe("shelter record cards", () => {
         regionLabel="Diablo Valley"
       />,
     );
+  const cdn =
+    "https://cdn-public.scalemule.com/01a1382e-6aff-7091-a757-12433a04eed1/anonymous/photos/01a26018-56d4-70ea-8749-f4cb926289ce";
+  const copy = (width: number, format: string) => ({
+    url: `${cdn}/w${width}_h0_scaledown_q82_${format}.${format === "jpeg" ? "jpg" : format}`,
+    width,
+    height: Math.round((width * 3) / 4),
+    format,
+  });
+  const photo = (over: Partial<PetResource["media"][number]> = {}) => ({
+    id: "01a26018-56d4-70ea-8749-f4cb926289ce",
+    caption: "Мурка 🐈 — Tabby",
+    attribution: "",
+    status: "PUBLISHED",
+    ...over,
+  });
+  it("loads a pet's picture from the copies ScaleMule Photos made, straight from the CDN", () => {
+    const html = section([
+      record({
+        media: [
+          photo({
+            url: copy(480, "jpeg").url,
+            thumb_url: copy(160, "jpeg").url,
+            renditions: {
+              gallery: [
+                copy(480, "webp"),
+                copy(160, "jpeg"),
+                copy(480, "jpeg"),
+                copy(160, "webp"),
+              ],
+              thumbnail: [],
+            },
+          }),
+        ],
+      }),
+    ]);
+    // Every size Photos made, narrowest first, in both types; the widest JPEG is the plain src.
+    expect(html).toContain(
+      `srcSet="${cdn}/w160_h0_scaledown_q82_webp.webp 160w, ${cdn}/w480_h0_scaledown_q82_webp.webp 480w"`,
+    );
+    expect(html).toContain(
+      `srcSet="${cdn}/w160_h0_scaledown_q82_jpeg.jpg 160w, ${cdn}/w480_h0_scaledown_q82_jpeg.jpg 480w"`,
+    );
+    expect(html).toContain(`src="${cdn}/w480_h0_scaledown_q82_jpeg.jpg"`);
+    expect(html).toContain('width="480" height="360"');
+    expect(html).toContain('alt="Мурка 🐈 — Tabby"');
+    // The site's own photo route is not asked for a picture that has CDN copies.
+    expect(html).not.toContain("/api/pets/");
+  });
+  it("shows an older record, whose copies are still being made, through the site's photo route", () => {
+    const html = section([record({ media: [photo()] })]);
+    expect(html).toContain(
+      `/api/pets/${id}/media/01a26018-56d4-70ea-8749-f4cb926289ce?width=640&amp;format=webp`,
+    );
+    expect(html).not.toContain("/anonymous/photos/01a26018-56d4-70ea-8749-f4cb926289ce");
+  });
+  it("uses only addresses that are ScaleMule Photos copies", () => {
+    const sources = (gallery: unknown[]) =>
+      petPhotoSources(photo({ renditions: { gallery: gallery as never } }));
+    expect(sources([copy(320, "webp")])).toEqual({
+      src: `${cdn}/w320_h0_scaledown_q82_webp.webp`,
+      width: 320,
+      height: 240,
+      webp: `${cdn}/w320_h0_scaledown_q82_webp.webp 320w`,
+      jpeg: undefined,
+    });
+    for (const bad of [
+      // The original upload: never a picture to show.
+      { ...copy(320, "jpeg"), url: "https://cdn-public.scalemule.com/app/anonymous/01a26018-56d4-70ea-8749-f4cb926289ce" },
+      { ...copy(320, "jpeg"), url: "https://evil.example/app/anonymous/photos/p/w320.jpg" },
+      { ...copy(320, "jpeg"), url: "http://cdn-public.scalemule.com/app/anonymous/photos/p/w320.jpg" },
+      { ...copy(320, "jpeg"), url: `${cdn}/w320.jpg?x=1` },
+      { ...copy(320, "jpeg"), url: `${cdn}/w320.jpg 9999w, https://evil.example/x.jpg` },
+      { ...copy(320, "jpeg"), url: "javascript:alert(1)" },
+      { ...copy(320, "jpeg"), width: 0 },
+      { ...copy(320, "jpeg"), width: "320" },
+      { url: `${cdn}/w320.jpg` },
+      null,
+      "котик-🐈",
+    ])
+      expect(sources([bad]), JSON.stringify(bad)).toBeUndefined();
+    expect(petPhotoSources(photo())).toBeUndefined();
+    expect(petPhotoSources(photo({ renditions: null }))).toBeUndefined();
+    expect(petPhotoSources(undefined)).toBeUndefined();
+    // One bad entry does not hide the good ones.
+    expect(
+      sources([{ ...copy(320, "jpeg"), url: "javascript:alert(1)" }, copy(480, "jpeg")])?.src,
+    ).toBe(`${cdn}/w480_h0_scaledown_q82_jpeg.jpg`);
+  });
   it("prints the record's own town, not the paper's area", () => {
     const html = section([record({})]);
     expect(html).toContain("Found pet · Martinez");
