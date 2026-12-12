@@ -1,3 +1,7 @@
+## 0.0.152
+
+- Current ScaleMule packages inside this one: `@scalemule/sdk` 0.0.87 (was 0.0.83), `@scalemule/react` 0.0.30 (was 0.0.29, also the optional peer), `@scalemule/compliance` 0.0.9 (was 0.0.8). These are exact pins, so every site on 0.0.151 carried the older copies next to its own. SDK 0.0.87 keeps one anonymous visitor id per browser. No API change in this package.
+
 ## 0.0.151
 
 - `JobsBoard` and `JobArticle` take an optional `postBand`: the band for employers at the foot of the board and of a job. Omitted, they show their own "Hiring near …? Post a job" band as before; a paper whose jobs run with a partner (JobSupa) passes the partner's band so the page has one; `null` shows none.
