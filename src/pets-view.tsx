@@ -5,6 +5,7 @@ import {
   PET_SAFETY,
   petCredit,
   petPlace,
+  petPhotoSources,
   safePetLink,
   type PetCommunity,
   type PetResource,
@@ -83,6 +84,34 @@ function Photo({
   large = false,
 }: Pick<ResourceProps, "resource" | "mediaUrl"> & { large?: boolean }) {
   const photo = resource.media.find((m) => m.status === "PUBLISHED");
+  const sizes = large
+    ? "(max-width: 700px) 100vw, 65vw"
+    : "(max-width: 700px) 100vw, 33vw";
+  // The copies ScaleMule Photos made, loaded straight from the CDN.
+  const copies = petPhotoSources(photo);
+  if (photo && copies)
+    return (
+      <figure className="paw-photo">
+        <picture>
+          {copies.webp && (
+            <source type="image/webp" srcSet={copies.webp} sizes={sizes} />
+          )}
+          <img
+            src={copies.src}
+            srcSet={copies.jpeg}
+            sizes={sizes}
+            alt={photo.caption || resource.content.name}
+            width={copies.width}
+            height={copies.height}
+            loading={large ? "eager" : "lazy"}
+          />
+        </picture>
+        {photo.attribution && (
+          <figcaption>Photograph: {photo.attribution}</figcaption>
+        )}
+      </figure>
+    );
+  // An older record whose copies are still being made: the site's own photo route.
   const src = photo && safePetLink(mediaUrl(resource.id, photo.id));
   if (!src)
     return (

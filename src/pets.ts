@@ -39,12 +39,100 @@ export type PetContent = {
     cost_verified: boolean;
   } | null;
 };
+/** One measured copy of a photo on the public CDN, as ScaleMule Photos made it. */
+export type PetPhotoCopy = {
+  url: string;
+  width: number;
+  height: number;
+  /** "webp" or "jpeg". */
+  format: string;
+};
 export type PetPhoto = {
   id: string;
   caption: string;
   attribution: string;
   status: string;
+  /**
+   * The copies ScaleMule Photos made of the photo under the application's rendition policy
+   * (platform docs/PHOTOS.md section 8). A page loads these straight from the CDN. A card
+   * without them is an older record whose copies are still being made: it is shown through the
+   * site's own photo route until they arrive.
+   */
+  url?: string | null;
+  thumb_url?: string | null;
+  renditions?: {
+    gallery?: PetPhotoCopy[] | null;
+    thumbnail?: PetPhotoCopy[] | null;
+  } | null;
 };
+const PHOTOS_CDN_HOST = "cdn-public.scalemule.com";
+function isPhotosCopy(copy: unknown): copy is PetPhotoCopy {
+  if (!copy || typeof copy !== "object") return false;
+  const { url, width, height, format } = copy as Record<string, unknown>;
+  if (
+    typeof url !== "string" ||
+    typeof format !== "string" ||
+    !Number.isInteger(width) ||
+    !Number.isInteger(height) ||
+    (width as number) <= 0 ||
+    (height as number) <= 0
+  )
+    return false;
+  try {
+    const parsed = new URL(url);
+    return (
+      parsed.protocol === "https:" &&
+      parsed.host === PHOTOS_CDN_HOST &&
+      !parsed.username &&
+      !parsed.password &&
+      !parsed.search &&
+      !parsed.hash &&
+      parsed.pathname.includes("/anonymous/photos/") &&
+      !/[\s,]/.test(url)
+    );
+  } catch {
+    return false;
+  }
+}
+/** What `<picture>` needs to show a photo from the copies ScaleMule Photos made of it. */
+export type PetPhotoSources = {
+  /** The widest JPEG (else the widest copy): the plain `src`, and a share image. */
+  src: string;
+  width: number;
+  height: number;
+  /** `srcset` values, narrowest first; absent when Photos made no copy of that type. */
+  webp?: string;
+  jpeg?: string;
+};
+/**
+ * The CDN copies of a card's photo as `srcset` values. `undefined` when the card carries none
+ * (or anything that is not a ScaleMule Photos copy): the caller then uses the site's photo route.
+ * Never builds an address: every one is as the platform answered it.
+ */
+export function petPhotoSources(
+  photo: PetPhoto | null | undefined,
+): PetPhotoSources | undefined {
+  const gallery = photo?.renditions?.gallery;
+  const copies = Array.isArray(gallery) ? gallery.filter(isPhotosCopy) : [];
+  if (!copies.length) return undefined;
+  const set = (format: string) =>
+    copies
+      .filter((copy) => copy.format === format)
+      .sort((a, b) => a.width - b.width)
+      .map((copy) => `${copy.url} ${copy.width}w`)
+      .join(", ") || undefined;
+  const jpegs = copies.filter((copy) => copy.format === "jpeg");
+  const widest = (jpegs.length ? jpegs : copies).reduce((a, b) =>
+    b.width > a.width ? b : a,
+  );
+  return {
+    src: widest.url,
+    width: widest.width,
+    height: widest.height,
+    webp: set("webp"),
+    jpeg: set("jpeg"),
+  };
+}
 export type PetResource = {
   id: string;
   kind: PetKind;
