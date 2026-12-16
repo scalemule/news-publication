@@ -146,13 +146,18 @@ function Brand({ content, brand }: { content: AdCreativeContent; brand?: AdBrand
   );
 }
 
+type AdInquiry = {
+  /** Publisher-supplied link for booking space. Rendered in the bar and About panel, outside the creative. */
+  inquiryLink?: React.ReactElement;
+};
+
 /**
  * The disclosure row above every creative: the label on the left, then
  * "About · Hide · Report" as small links on the right. The About and Report
  * panels are native `<details>`, collapsed by default, and open as a card
  * beneath the row so the unit's height never changes.
  */
-export function AdControls({ delivery, label }: { delivery: AdDelivery; label: string }) {
+export function AdControls({ delivery, label, inquiryLink }: { delivery: AdDelivery; label: string } & AdInquiry) {
   const policy = delivery.about.policy_path || "/advertising-policy";
   const disclosure =
     delivery.about.disclosure ||
@@ -162,6 +167,7 @@ export function AdControls({ delivery, label }: { delivery: AdDelivery; label: s
   return (
     <div className="sm-ad-bar">
       <span className="sm-ad-label">{label}</span>
+      {inquiryLink}
       <span className="sm-ad-links">
         <details className="sm-ad-about">
           <summary aria-label="About this ad">About</summary>
@@ -175,11 +181,13 @@ export function AdControls({ delivery, label }: { delivery: AdDelivery; label: s
               <p>
                 <a href={policy}>Advertising &amp; editorial independence →</a>
               </p>
+              {inquiryLink}
             </div>
           ) : (
             <p className="sm-ad-panel">
               <strong>{delivery.about.advertiser}</strong>. {AD_ABOUT_SENTENCE}{" "}
               <a href={policy}>Advertising policy</a>
+              {inquiryLink && <>{" "}{inquiryLink}</>}
             </p>
           )}
         </details>
@@ -287,12 +295,13 @@ export function AdUnit({
   placement,
   className,
   eager = false,
+  inquiryLink,
 }: {
   delivery: AdDelivery;
   placement: AdPlacementKey;
   className?: string;
   eager?: boolean;
-}) {
+} & AdInquiry) {
   const { content, format, brand } = delivery;
   if (!content || typeof content !== "object" || !delivery.delivery_id) return null;
   const label = AD_LABELS[delivery.label] ?? AD_LABELS.advertisement;
@@ -323,11 +332,12 @@ export function AdUnit({
     "aria-label": `${label}: ${content.advertiser}`,
   };
   const rel = "sponsored noopener";
+  const controls = <AdControls delivery={delivery} label={label} inquiryLink={inquiryLink} />;
 
   if (format === "credit_line") {
     return (
       <aside {...common}>
-        <AdControls delivery={delivery} label={label} />
+        {controls}
         <a className="sm-ad-creative" href={href} rel={rel} referrerPolicy="no-referrer">
           {content.logo?.url && <Logo logo={content.logo} advertiser={content.advertiser} size="credit" />}
           <span className="sm-ad-credit">{content.link_label || content.headline || content.advertiser}</span>
@@ -340,7 +350,7 @@ export function AdUnit({
     const strip = content.artwork_cta && content.cta;
     return (
       <aside {...common}>
-        <AdControls delivery={delivery} label={label} />
+        {controls}
         <div className="sm-ad-box">
           <a className="sm-ad-creative" href={href} rel={rel} referrerPolicy="no-referrer">
             <Artwork content={content} format={format} eager={eager} />
@@ -371,7 +381,7 @@ export function AdUnit({
   if (mode === "photo" && photo) {
     return (
       <aside {...common}>
-        <AdControls delivery={delivery} label={label} />
+        {controls}
         <div className="sm-ad-box">
           <a className="sm-ad-creative" href={href} rel={rel} referrerPolicy="no-referrer">
             <Picture image={photo} eager={eager} className="sm-ad-photo" focal={content.focal} />
@@ -389,7 +399,7 @@ export function AdUnit({
 
   return (
     <aside {...common}>
-      <AdControls delivery={delivery} label={label} />
+      {controls}
       <div className="sm-ad-box">
         <a className="sm-ad-creative" href={href} rel={rel} referrerPolicy="no-referrer">
           <Brand content={content} brand={brand} />
@@ -409,14 +419,15 @@ export function AdSlot({
   placement,
   className,
   eager,
+  inquiryLink,
 }: {
   plan: AdPlan | null | undefined;
   placement: AdPlacementKey;
   className?: string;
   /** Above the fold: load the image eagerly. */
   eager?: boolean;
-}) {
+} & AdInquiry) {
   const delivery = plan?.deliveries?.[placement];
   if (!delivery) return null;
-  return <AdUnit delivery={delivery} placement={placement} className={className} eager={eager} />;
+  return <AdUnit delivery={delivery} placement={placement} className={className} eager={eager} inquiryLink={inquiryLink} />;
 }
