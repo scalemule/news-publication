@@ -1,3 +1,7 @@
+## 0.0.154
+
+- Publications can pass an optional `inquiryLink` to `AdSlot`, `AdUnit` or `AdControls`. It appears in the disclosure bar and About panel, separate from the advertiser’s click links. Existing placements keep their current markup by default. The publisher supplies the link and decides which deliveries qualify.
+
 ## 0.0.153
 
 - Pet cards and pet story pages load a photo from the copies ScaleMule Photos made of it, straight from the public CDN, when the card carries them (`media[].url`, `thumb_url`, `renditions.gallery`): `srcset` lists every size Photos made, in WebP and JPEG, with the real width and height. New `petPhotoSources(photo)` and types `PetPhotoCopy`, `PetPhotoSources`. Only `https://cdn-public.scalemule.com/…/anonymous/photos/…` addresses are used; no address is built or guessed. A card without copies (an older record whose copies are still being made) is shown through the site's own photo route as before, so no site change is needed to upgrade. For a share image, pass `petPhotoSources(resource.media[0])?.src` to `petProfileMetadata`.

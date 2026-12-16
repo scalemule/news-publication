@@ -44,6 +44,25 @@ describe("AdSlot", () => {
     expect(renderToStaticMarkup(<AdSlot plan={plan} placement="sidebar" />)).toBe("");
     expect(renderToStaticMarkup(<AdSlot plan={null} placement="leaderboard" />)).toBe("");
   });
+  it("keeps publisher inquiries separate from the creative and its signed click route", () => {
+    const link = <a href="/advertise">Advertise here</a>;
+    const render = (ad: AdDelivery) => renderToStaticMarkup(
+      <AdSlot plan={{ ...plan, deliveries: { leaderboard: ad } }} placement="leaderboard" inquiryLink={link} />
+    );
+    expect(renderToStaticMarkup(<AdSlot plan={plan} placement="sidebar" inquiryLink={link} />)).toBe("");
+    for (const format of AD_FORMAT_KEYS) {
+      const ad = delivery(format);
+      for (const kind of ["house", "direct"] as const) {
+        ad.about.kind = kind;
+        const unit = document.createElement("div");
+        unit.innerHTML = render(ad);
+        expect(unit.querySelectorAll('.sm-ad-bar > a[href="/advertise"]')).toHaveLength(1);
+        expect(unit.querySelectorAll('.sm-ad-about .sm-ad-panel a[href="/advertise"]')).toHaveLength(1);
+        expect(unit.querySelector(".sm-ad-creative")?.getAttribute("href")).toBe(ad.href);
+        expect(unit.querySelector(".sm-ad-about")?.textContent).toContain(kind === "house" ? "common ownership" : AD_ABOUT_SENTENCE);
+      }
+    }
+  });
   it.each(AD_FORMAT_KEYS)("renders %s with and without an image, labeled, via /go only", (format) => {
     for (const withImage of [true, false]) {
       const html = renderToStaticMarkup(<AdUnit delivery={delivery(format, withImage)} placement="leaderboard" />);
