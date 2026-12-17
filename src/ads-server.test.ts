@@ -39,6 +39,28 @@ const encoded = (text: string) => base64url(new TextEncoder().encode(text));
 const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
 
 describe("getAdPlan", () => {
+  it.each([undefined, "per_visit", "shared"] as const)("accepts only server-selected delivery mode %s", async deliveryMode => {
+    const injected = { version: 1, mode: "shared", proof: "untrusted", source: "paid_google", screening: "screened" };
+    const dirty = { ...request, delivery_context: injected, proof: injected.proof };
+    const sent: unknown[] = [];
+    const fetcher = async (_url: string | URL | Request, init?: RequestInit) => {
+      sent.push(JSON.parse(String(init?.body)));
+      return ok({ data: { ...plan, delivery_context: injected } });
+    };
+    const result = await fetchAdPlan({ ...scope, deliveryMode }, dirty, fetcher as typeof fetch);
+    const expected = { ...request, property: { publication_id: scope.publicationId } };
+    expect(sent).toStrictEqual([deliveryMode ? { ...expected, delivery_context: { version: 1, mode: deliveryMode } } : expected]);
+    expect(result.status).toBe("ok");
+    expect(JSON.stringify(result)).not.toMatch(/delivery_context|untrusted|paid_google|screened/);
+  });
+
+  it("refuses unsupported server modes before contacting Ads", async () => {
+    const fetcher = vi.fn();
+    const invalid = { ...scope, deliveryMode: "preview" } as unknown as AdScope;
+    expect((await fetchAdPlan(invalid, request, fetcher)).status).toBe("unavailable");
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
   it("returns the plan and attaches the publication", async () => {
     const fetcher = vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
       const sent = JSON.parse(String(init?.body));

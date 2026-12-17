@@ -17,6 +17,8 @@ export type AdScope = {
   gatewayUrl: string;
   publicationId?: string;
   clientContext: ClientContext;
+  /** Server adapter only. Describes plan reuse and conveys no traffic trust. */
+  deliveryMode?: "per_visit" | "shared";
 };
 
 export const AD_PLAN_TIMEOUT_MS = 150;
@@ -52,10 +54,17 @@ export async function fetchAdPlan(
 ): Promise<AdPlan> {
   const gateway = adGateway(scope);
   if (!gateway) return unavailableAdPlan();
-  const body: AdPlanRequest = scope.publicationId
-    ? { ...request, property: { ...request.property, publication_id: scope.publicationId } }
-    : request;
   try {
+    // Explicitly copy the plan fields. A runtime object from a page ticket
+    // or browser must never be able to inject a context, proof or source.
+    const { property, page, layout, placements, reader, preview_token } = request;
+    const mode = scope.deliveryMode;
+    if (mode !== undefined && mode !== "per_visit" && mode !== "shared") return unavailableAdPlan();
+    const body = {
+      property: scope.publicationId ? { publication_id: scope.publicationId } : property,
+      page, layout, placements, reader, preview_token,
+      delivery_context: mode ? { version: 1, mode } : undefined,
+    };
     const response = await fetcher(gateway + "/v1/ads/plan", {
       method: "POST",
       headers: {
@@ -135,7 +144,7 @@ export async function sealAdPlan(apiKey: string, wire: ReturnType<typeof normali
 const registry = cache(() => new Map<string, Promise<AdPlan>>());
 
 function planKey(scope: AdScope, request: AdPlanRequest): string {
-  return JSON.stringify([scope.gatewayUrl, scope.publicationId ?? "", request]);
+  return JSON.stringify([scope.gatewayUrl, scope.publicationId ?? "", scope.deliveryMode ?? "", request]);
 }
 
 /**
