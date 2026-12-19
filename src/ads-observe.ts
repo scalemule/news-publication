@@ -8,17 +8,30 @@
  * server redirect, never from here. Nothing is stored on the device.
  *
  * A showing: when a unit is first shown, this page view makes one random
- * identifier for it, reports it with the impression and writes it into the
- * unit's `/go/` links as `v`. A stored page gives every reader the same
- * delivery and anyone can request a delivery's link, so the ad service counts
- * a click only when the link names a showing some browser reported. The
- * identifier is held in memory for this page view and says nothing about the
- * reader.
+ * identifier for it and reports it with the impression. A stored page gives
+ * every reader the same delivery and anyone can request a delivery's link, so
+ * the ad service counts a click only when the link names a showing some
+ * browser reported.
+ *
+ * The identifier is written into the unit's `/go/` links as `v` only when a
+ * real input event lands on the unit: a click (pointer, touch or keyboard), a
+ * middle click, a context menu, a drag or a long press. It is taken out again
+ * a minute later. Programs copy every link they find on a page, before and
+ * after its scripts run, and request them for weeks; a link they copy names no
+ * showing. This works the same in every browser, which fetch metadata does
+ * not: Safari sends no "a person started this" flag.
+ *
+ * The identifier is held in memory for this page view and says nothing about
+ * the reader.
  */
 
 export const AD_MEASUREMENT_VERSION = 2;
 export const AD_VIEW_THRESHOLD = 0.5;
 export const AD_VIEW_DWELL_MS = 1000;
+/** A touch held this long on a unit is about to open the link menu. */
+export const AD_LONG_PRESS_MS = 350;
+/** How long a link keeps its showing after an input event that did not leave the page. */
+export const AD_LINK_STAMP_MS = 60000;
 
 export type AdTrackEvent = {
   event_name: "ad_impression" | "ad_viewed";
@@ -66,10 +79,11 @@ export function newShowingId(): string | null {
 }
 
 /**
- * Write the showing into the unit's tracked links. The secondary `direct=1`
- * link is never counted and is left as rendered. Safe to repeat.
+ * Write the showing into the unit's tracked links, or take it out with
+ * `null`. The secondary `direct=1` link is never counted and is left as
+ * rendered. Safe to repeat.
  */
-export function stampAdLinks(unit: Element, showing: string, base = "https://unit.invalid"): void {
+export function stampAdLinks(unit: Element, showing: string | null, base = "https://unit.invalid"): void {
   const delivery = (unit.getAttribute("data-ad-delivery") || "").toLowerCase();
   if (!delivery) return;
   unit.querySelectorAll("a[href]").forEach((link) => {
@@ -83,7 +97,8 @@ export function stampAdLinks(unit: Element, showing: string, base = "https://uni
     }
     if (url.pathname.toLowerCase() !== `/go/${delivery}` || url.searchParams.get("direct") === "1") return;
     if (url.searchParams.get("v") === showing) return;
-    url.searchParams.set("v", showing);
+    if (showing) url.searchParams.set("v", showing);
+    else url.searchParams.delete("v");
     link.setAttribute("href", url.pathname + url.search + url.hash);
   });
 }
@@ -91,6 +106,8 @@ export function stampAdLinks(unit: Element, showing: string, base = "https://uni
 export function observeAdUnits(
   track: AdsMetricsProps["track"],
   root: Document = document,
+  /** Tests dispatch their own events; a browser's real ones are `isTrusted`. */
+  real: (event: Event) => boolean = (event) => event.isTrusted,
 ): () => void {
   const impressed = new Set<string>();
   const showings = new Map<string, string>();
@@ -111,10 +128,28 @@ export function observeAdUnits(
     if (showing) showings.set(key, showing);
     void track({ event_name: "ad_impression", properties: adUnitProperties(el, measurable(el), showing) });
   }
-  /** The framework may replace a unit's nodes, so its links are stamped on every pass. */
+  const stamped = new Map<Element, number>();
+  const presses = new Map<Element, number>();
+  /** A real input event landed on the unit: its links name the showing for the next minute. */
   function stamp(el: Element) {
+    impression(el);
     const showing = showings.get(id(el));
-    if (showing) stampAdLinks(el, showing);
+    if (!showing) return;
+    stampAdLinks(el, showing);
+    const earlier = stamped.get(el);
+    if (earlier !== undefined) window.clearTimeout(earlier);
+    stamped.set(
+      el,
+      window.setTimeout(() => {
+        stamped.delete(el);
+        stampAdLinks(el, null);
+      }, AD_LINK_STAMP_MS),
+    );
+  }
+  function release(el: Element) {
+    const timer = presses.get(el);
+    if (timer !== undefined) window.clearTimeout(timer);
+    presses.delete(el);
   }
   function cancel(el: Element) {
     const timer = timers.get(el);
@@ -157,7 +192,6 @@ export function observeAdUnits(
   function observe() {
     root.querySelectorAll("[data-ad-delivery]").forEach((el) => {
       impression(el);
-      stamp(el);
       if (io && !observed.has(el)) {
         observed.add(el);
         io.observe(el);
@@ -172,12 +206,31 @@ export function observeAdUnits(
       timers.forEach((_, el) => cancel(el));
     }
   }
-  /** Just before a link can be followed (pointer, touch, keyboard, context menu), make sure it names the showing. */
+  const unitOf = (event: Event) => (event.target as Element | null)?.closest?.("[data-ad-delivery]") ?? null;
+  /**
+   * The link is about to be followed, opened elsewhere or copied by a person.
+   * A click covers pointer, touch and keyboard. Scrolling with a finger on the
+   * unit is none of these, so a touch only counts once it has been held.
+   */
   function onIntent(event: Event) {
-    const unit = (event.target as Element | null)?.closest?.("[data-ad-delivery]");
+    if (!real(event)) return;
+    const unit = unitOf(event);
     if (!unit) return;
-    impression(unit);
+    if (event.type === "mousedown" && (event as MouseEvent).button === 0) return;
     stamp(unit);
+  }
+  function onTouch(event: Event) {
+    const unit = unitOf(event);
+    if (!unit) return;
+    release(unit);
+    if (event.type !== "touchstart" || !real(event)) return;
+    presses.set(
+      unit,
+      window.setTimeout(() => {
+        presses.delete(unit);
+        stamp(unit);
+      }, AD_LONG_PRESS_MS),
+    );
   }
   function onClick(event: Event) {
     const target = event.target as Element | null;
@@ -197,8 +250,10 @@ export function observeAdUnits(
   mo?.observe(root.body, { childList: true, subtree: true });
   root.addEventListener("visibilitychange", onVisibility);
   root.addEventListener("click", onClick);
-  const intents = ["pointerdown", "touchstart", "keydown", "contextmenu", "auxclick"] as const;
-  intents.forEach((name) => root.addEventListener(name, onIntent, { capture: true, passive: true }));
+  const intents = ["click", "auxclick", "contextmenu", "mousedown", "dragstart"] as const;
+  const touches = ["touchstart", "touchmove", "touchend", "touchcancel"] as const;
+  intents.forEach((name) => root.addEventListener(name, onIntent, { capture: true }));
+  touches.forEach((name) => root.addEventListener(name, onTouch, { capture: true, passive: true }));
   return () => {
     mo?.disconnect();
     io?.disconnect();
@@ -206,6 +261,9 @@ export function observeAdUnits(
     root.removeEventListener("visibilitychange", onVisibility);
     root.removeEventListener("click", onClick);
     intents.forEach((name) => root.removeEventListener(name, onIntent, { capture: true }));
+    touches.forEach((name) => root.removeEventListener(name, onTouch, { capture: true }));
+    stamped.forEach((timer) => window.clearTimeout(timer));
+    presses.forEach((timer) => window.clearTimeout(timer));
   };
 }
 

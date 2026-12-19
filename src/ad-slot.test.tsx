@@ -166,29 +166,74 @@ describe("ad measurement", () => {
     vi.advanceTimersByTime(1500);
     expect(track).toHaveBeenCalledTimes(2);
   });
-  it("writes this page view's showing into the unit's counted links and keeps it there", async () => {
+  it("names the showing in the unit's links only around a real input event", () => {
     const track = vi.fn();
-    const links = () => Array.from(document.querySelectorAll<HTMLAnchorElement>(`a[href^="/go/${DELIVERY}"]`), (a) => a.getAttribute("href"));
+    const links = () => Array.from(document.querySelectorAll<HTMLAnchorElement>(`a[href^="/go/${DELIVERY}"]`), (a) => a.getAttribute("href")!);
+    const named = () => links().map((href) => new URL(href, "https://paper.example").searchParams.get("v"));
+    const unit = () => document.querySelector("[data-ad-delivery]")!;
+    const all = (value: string | null) => named().map(() => value);
     expect(links().length).toBeGreaterThan(0);
-    expect(links().every((href) => !href!.includes("v="))).toBe(true);
-    stop = observeAdUnits(track);
+    stop = observeAdUnits(track, document, () => true);
     const showing = track.mock.calls[0][0].properties.showing_id as string;
-    expect(links().every((href) => new URL(href!, "https://paper.example").searchParams.get("v") === showing)).toBe(true);
-    // The framework replaces the unit's nodes: the same showing is written again, with no second impression.
-    const unit = document.querySelector("[data-ad-delivery]")!;
-    unit.querySelectorAll("a").forEach((a) => a.setAttribute("href", `/go/${DELIVERY}?to=abc&s=def`));
-    unit.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    // Shown and reported, and the page's links still say nothing: a program that copies them has no showing.
+    expect(named()).toEqual(all(null));
+    // Scrolling with a finger that starts on the unit is not a click.
+    unit().dispatchEvent(new Event("touchstart", { bubbles: true }));
+    vi.advanceTimersByTime(120);
+    unit().dispatchEvent(new Event("touchmove", { bubbles: true }));
+    vi.advanceTimersByTime(2000);
+    expect(named()).toEqual(all(null));
+    // Pressing the left button is not one either; the click that follows is.
+    unit().dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
+    expect(named()).toEqual(all(null));
+    unit().dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    expect(named()).toEqual(all(showing));
+    // The reader stayed on the page (a new tab): a minute later the links are as rendered.
+    vi.advanceTimersByTime(59999);
+    expect(named()).toEqual(all(showing));
+    vi.advanceTimersByTime(1);
+    expect(named()).toEqual(all(null));
+    expect(links().every((href) => !href.includes("v="))).toBe(true);
+    // Middle click, context menu, drag and a held touch each name it again.
+    for (const event of [
+      new MouseEvent("mousedown", { bubbles: true, button: 1 }),
+      new MouseEvent("auxclick", { bubbles: true, button: 1 }),
+      new MouseEvent("contextmenu", { bubbles: true }),
+      new Event("dragstart", { bubbles: true }),
+    ]) {
+      unit().dispatchEvent(event);
+      expect(named()).toEqual(all(showing));
+      vi.advanceTimersByTime(60000);
+      expect(named()).toEqual(all(null));
+    }
+    unit().dispatchEvent(new Event("touchstart", { bubbles: true }));
+    vi.advanceTimersByTime(349);
+    expect(named()).toEqual(all(null));
+    vi.advanceTimersByTime(1);
+    expect(named()).toEqual(all(showing));
+    // The framework replaces the unit's nodes: the next click names the same showing, with no second impression.
+    unit().querySelectorAll("a").forEach((a) => a.setAttribute("href", `/go/${DELIVERY}?to=abc&s=def`));
+    unit().dispatchEvent(new MouseEvent("click", { bubbles: true }));
     expect(links()).toEqual(links().map(() => `/go/${DELIVERY}?to=abc&s=def&v=${showing}`));
-    unit.querySelectorAll("a").forEach((a) => a.setAttribute("href", `/go/${DELIVERY}`));
-    unit.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
-    expect(links()).toEqual(links().map(() => `/go/${DELIVERY}?v=${showing}`));
     expect(track).toHaveBeenCalledTimes(1);
     // Another page view of the same stored copy has its own showing.
     stop();
     document.body.innerHTML = renderToStaticMarkup(<AdUnit delivery={delivery("band")} placement="leaderboard" />);
     const second = vi.fn();
-    stop = observeAdUnits(second);
+    stop = observeAdUnits(second, document, () => true);
     expect(second.mock.calls[0][0].properties.showing_id).not.toBe(showing);
+  });
+  it("ignores input events a page script made up", () => {
+    const track = vi.fn();
+    stop = observeAdUnits(track);
+    const unit = document.querySelector("[data-ad-delivery]")!;
+    unit.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    (unit.querySelector("a") as HTMLAnchorElement).addEventListener("click", (e) => e.preventDefault());
+    (unit.querySelector("a") as HTMLAnchorElement).click();
+    unit.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true }));
+    unit.dispatchEvent(new Event("touchstart", { bubbles: true }));
+    vi.advanceTimersByTime(5000);
+    expect(Array.from(document.querySelectorAll("a"), (a) => a.getAttribute("href")).some((href) => href!.includes("v="))).toBe(false);
   });
   it("stamps only the unit's own counted links", () => {
     const other = "0192f8a0-1234-7abc-8def-0123456789ff";
@@ -214,6 +259,11 @@ describe("ad measurement", () => {
     // A later showing replaces an earlier one, never adds a second.
     stampAdLinks(unit, "11111111-2222-4333-8444-555555555555");
     expect(href("main")).toBe(`/go/${DELIVERY}?to=x&s=y&v=11111111-2222-4333-8444-555555555555#top`);
+    // Taking it out leaves the link as it was rendered.
+    stampAdLinks(unit, null);
+    stampAdLinks(unit, null);
+    expect(href("main")).toBe(`/go/${DELIVERY}?to=x&s=y#top`);
+    expect(href("direct")).toBe(`/go/${DELIVERY}?to=x&s=y&direct=1`);
   });
   it("makes a showing without randomUUID and none without a random source", () => {
     const real = globalThis.crypto;
