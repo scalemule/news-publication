@@ -238,6 +238,30 @@ describe("ad measurement", () => {
     stop = observeAdUnits(second, document, () => true);
     expect(second.mock.calls[0][0].properties.showing_id).not.toBe(showing);
   });
+  it("reports a unit once however often its host re-renders with a new track function", async () => {
+    vi.useRealTimers();
+    const { render: mount, cleanup } = await import("@testing-library/react");
+    const { AdsMetrics } = await import("./ads-metrics");
+    const first = vi.fn();
+    const second = vi.fn();
+    const view = mount(<AdsMetrics track={first} />);
+    expect(first).toHaveBeenCalledTimes(1);
+    view.rerender(<AdsMetrics track={second} />);
+    view.rerender(<AdsMetrics track={(event) => second(event)} />);
+    expect(first).toHaveBeenCalledTimes(1);
+    expect(second).not.toHaveBeenCalled();
+    // A unit added later is reported through the latest function, with its own showing.
+    const other = "0192f8a0-1234-7abc-8def-0123456789ff";
+    const added = document.createElement("div");
+    added.setAttribute("data-ad-delivery", other);
+    document.body.appendChild(added);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(second).toHaveBeenCalledTimes(1);
+    expect(second.mock.calls[0][0].properties.delivery_id).toBe(other);
+    expect(second.mock.calls[0][0].properties.showing_id).not.toBe(first.mock.calls[0][0].properties.showing_id);
+    cleanup();
+    stop = () => {};
+  });
   it("ignores input events a page script made up", () => {
     const track = vi.fn();
     stop = observeAdUnits(track);
