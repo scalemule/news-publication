@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { fetchAdPlan, getAdPlan, type AdScope } from "./ads-server";
-import { createAdClickHandler, createAdReportHandler, reportIdempotencyKey } from "./ads-click-route";
+import { adClickEvidence, createAdClickHandler, createAdReportHandler, reportIdempotencyKey } from "./ads-click-route";
 import { base64url, signClickFallback, verifyClickFallback } from "./ads-signing";
 import type { AdPlanRequest } from "./ads";
 
@@ -98,7 +98,7 @@ describe("click route", () => {
     `https://paper.example/go/${DELIVERY}?to=${encoded(dest)}&s=${sig ?? (await signClickFallback(scope.apiKey, DELIVERY, dest))}`;
   it("asks the service with the click-time tier and redirects to the signed location", async () => {
     const fetcher = vi.fn(async (_u: unknown, init?: RequestInit) => {
-      expect(JSON.parse(String(init?.body))).toEqual({ delivery_id: DELIVERY, tier: "cookieless" });
+      expect(JSON.parse(String(init?.body))).toEqual({ delivery_id: DELIVERY, tier: "cookieless", navigation: null });
       return ok({ data: { location: "https://attribution.example/r/tok?d=ctx" } });
     });
     const handler = createAdClickHandler({ resolve, fetch: fetcher as unknown as typeof fetch });
@@ -106,6 +106,34 @@ describe("click route", () => {
     expect(res.status).toBe(302);
     expect(res.headers.get("location")).toBe("https://attribution.example/r/tok?d=ctx");
     expect(res.headers.get("cache-control")).toBe("private, no-store");
+  });
+  it("passes on the showing the link names and how the reader's request started", async () => {
+    const showing = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+    const sent: Array<Record<string, unknown>> = [];
+    const fetcher = async (_url: unknown, init?: RequestInit) => {
+      sent.push(JSON.parse(String(init?.body)));
+      return ok({ data: { location: "https://attribution.example/r/tok?d=ctx" } });
+    };
+    const handler = createAdClickHandler({ resolve, fetch: fetcher as unknown as typeof fetch });
+    const click = { "sec-fetch-site": "same-origin", "sec-fetch-mode": "navigate", "sec-fetch-dest": "document", "sec-fetch-user": "?1" };
+    await handler(new Request(`${await signedUrl()}&v=${showing.toUpperCase()}`, { headers: click }), DELIVERY);
+    expect(sent[0]).toEqual({
+      delivery_id: DELIVERY, tier: "cookieless", showing_id: showing,
+      navigation: { site: "same-origin", mode: "navigate", dest: "document", user: true },
+    });
+    // A pasted address: the browser says no page started it.
+    await handler(new Request(`${await signedUrl()}&v=${showing}`, { headers: { ...click, "sec-fetch-site": "none" } }), DELIVERY);
+    expect(sent[1].navigation).toEqual({ site: "none", mode: "navigate", dest: "document", user: true });
+    // A browser from before fetch metadata, and a link from a page built before showings.
+    await handler(new Request(await signedUrl()), DELIVERY);
+    expect(sent[2]).toEqual({ delivery_id: DELIVERY, tier: "cookieless", navigation: null });
+    // Malformed values are dropped, never passed on.
+    for (const bad of ["x", "0a1b2c3d", `${showing}0`, "читатель🎉", `${showing}%0d%0aset-cookie:a`, ""]) {
+      const evidence = adClickEvidence(new Request(`https://paper.example/go/${DELIVERY}?v=${encodeURIComponent(bad)}`, {
+        headers: { "sec-fetch-site": "same-origin; DROP", "sec-fetch-mode": "navigáte", "sec-fetch-dest": "document", "sec-fetch-user": "?0" },
+      }));
+      expect(evidence).toEqual({ navigation: { site: null, mode: null, dest: "document", user: false } });
+    }
   });
   it("falls back to the signed destination when the service fails, times out or answers badly", async () => {
     for (const fetcher of [

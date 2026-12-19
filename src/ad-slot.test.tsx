@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { AdSlot, AdUnit } from "./ad-slot";
 import { AD_FORMAT_KEYS, AD_ABOUT_SENTENCE, type AdDelivery, type AdFormatKey, type AdPlan } from "./ads";
-import { observeAdUnits } from "./ads-observe";
+import { newShowingId, observeAdUnits, stampAdLinks } from "./ads-observe";
 
 const DELIVERY = "0192f8a0-1234-7abc-8def-0123456789ab";
 const DESTINATION = "https://mergeyard.com/?utm_source=paper";
@@ -141,9 +141,11 @@ describe("ad measurement", () => {
     const track = vi.fn();
     stop = observeAdUnits(track);
     expect(track).toHaveBeenCalledTimes(1);
+    const showing = track.mock.calls[0][0].properties.showing_id;
+    expect(showing).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
     expect(track.mock.calls[0][0]).toEqual({
       event_name: "ad_impression",
-      properties: { delivery_id: DELIVERY, placement: "leaderboard", format: "band", measurement_version: 2, measurable: true },
+      properties: { delivery_id: DELIVERY, placement: "leaderboard", format: "band", measurement_version: 2, measurable: true, showing_id: showing },
     });
     const io = FakeIntersectionObserver.instances[0];
     const unit = document.querySelector("[data-ad-delivery]")!;
@@ -158,10 +160,166 @@ describe("ad measurement", () => {
     vi.advanceTimersByTime(1);
     expect(track).toHaveBeenCalledTimes(2);
     expect(track.mock.calls[1][0].event_name).toBe("ad_viewed");
+    expect(track.mock.calls[1][0].properties.showing_id).toBe(showing);
     io.emit(unit, 0.2);
     io.emit(unit, 0.9);
     vi.advanceTimersByTime(1500);
     expect(track).toHaveBeenCalledTimes(2);
+  });
+  it("names the showing in the unit's links only around a real input event", () => {
+    const track = vi.fn();
+    const links = () => Array.from(document.querySelectorAll<HTMLAnchorElement>(`a[href^="/go/${DELIVERY}"]`), (a) => a.getAttribute("href")!);
+    const named = () => links().map((href) => new URL(href, "https://paper.example").searchParams.get("v"));
+    const unit = () => document.querySelector("[data-ad-delivery]")!;
+    const all = (value: string | null) => named().map(() => value);
+    expect(links().length).toBeGreaterThan(0);
+    stop = observeAdUnits(track, document, () => true);
+    const showing = track.mock.calls[0][0].properties.showing_id as string;
+    // Shown and reported, and the page's links still say nothing: a program that copies them has no showing.
+    expect(named()).toEqual(all(null));
+    const touch = (type: string, x = 100, y = 100) =>
+      Object.assign(new Event(type, { bubbles: true }), { touches: type === "touchend" ? [] : [{ clientX: x, clientY: y }] });
+    // Moving the pointer over the unit is not a click.
+    unit().dispatchEvent(new MouseEvent("mousemove", { bubbles: true }));
+    unit().dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+    unit().dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    expect(named()).toEqual(all(null));
+    // Scrolling with a finger that starts on the unit is not one either.
+    unit().dispatchEvent(touch("touchstart"));
+    vi.advanceTimersByTime(120);
+    unit().dispatchEvent(touch("touchmove", 100, 140));
+    vi.advanceTimersByTime(2000);
+    expect(named()).toEqual(all(null));
+    // A quick tap ends before the hold; the click that follows it is one.
+    unit().dispatchEvent(touch("touchstart"));
+    vi.advanceTimersByTime(90);
+    unit().dispatchEvent(touch("touchend"));
+    vi.advanceTimersByTime(2000);
+    expect(named()).toEqual(all(null));
+    unit().dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    expect(named()).toEqual(all(showing));
+    // The reader stayed on the page (a new tab): a minute later the links are as rendered.
+    vi.advanceTimersByTime(59999);
+    expect(named()).toEqual(all(showing));
+    vi.advanceTimersByTime(1);
+    expect(named()).toEqual(all(null));
+    expect(links().every((href) => !href.includes("v="))).toBe(true);
+    // A mouse press (a drag reads the address next), a middle click and a context menu each name it again.
+    for (const event of [
+      new MouseEvent("mousedown", { bubbles: true, button: 0 }),
+      new MouseEvent("mousedown", { bubbles: true, button: 1 }),
+      new MouseEvent("auxclick", { bubbles: true, button: 1 }),
+      new MouseEvent("contextmenu", { bubbles: true }),
+    ]) {
+      unit().dispatchEvent(event);
+      expect(named()).toEqual(all(showing));
+      vi.advanceTimersByTime(60000);
+      expect(named()).toEqual(all(null));
+    }
+    // A held finger trembles a few pixels; the hold still names it.
+    unit().dispatchEvent(touch("touchstart"));
+    vi.advanceTimersByTime(150);
+    unit().dispatchEvent(touch("touchmove", 104, 97));
+    vi.advanceTimersByTime(199);
+    expect(named()).toEqual(all(null));
+    vi.advanceTimersByTime(1);
+    expect(named()).toEqual(all(showing));
+    // The framework replaces the unit's nodes: the next click names the same showing, with no second impression.
+    unit().querySelectorAll("a").forEach((a) => a.setAttribute("href", `/go/${DELIVERY}?to=abc&s=def`));
+    unit().dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    expect(links()).toEqual(links().map(() => `/go/${DELIVERY}?to=abc&s=def&v=${showing}`));
+    expect(track).toHaveBeenCalledTimes(1);
+    // Stopping leaves the links as rendered.
+    stop();
+    expect(links().every((href) => !href.includes("v="))).toBe(true);
+    // Another page view of the same stored copy has its own showing.
+    document.body.innerHTML = renderToStaticMarkup(<AdUnit delivery={delivery("band")} placement="leaderboard" />);
+    const second = vi.fn();
+    stop = observeAdUnits(second, document, () => true);
+    expect(second.mock.calls[0][0].properties.showing_id).not.toBe(showing);
+  });
+  it("reports a unit once however often its host re-renders with a new track function", async () => {
+    vi.useRealTimers();
+    const { render: mount, cleanup } = await import("@testing-library/react");
+    const { AdsMetrics } = await import("./ads-metrics");
+    const first = vi.fn();
+    const second = vi.fn();
+    const view = mount(<AdsMetrics track={first} />);
+    expect(first).toHaveBeenCalledTimes(1);
+    view.rerender(<AdsMetrics track={second} />);
+    view.rerender(<AdsMetrics track={(event) => second(event)} />);
+    expect(first).toHaveBeenCalledTimes(1);
+    expect(second).not.toHaveBeenCalled();
+    // A unit added later is reported through the latest function, with its own showing.
+    const other = "0192f8a0-1234-7abc-8def-0123456789ff";
+    const added = document.createElement("div");
+    added.setAttribute("data-ad-delivery", other);
+    document.body.appendChild(added);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(second).toHaveBeenCalledTimes(1);
+    expect(second.mock.calls[0][0].properties.delivery_id).toBe(other);
+    expect(second.mock.calls[0][0].properties.showing_id).not.toBe(first.mock.calls[0][0].properties.showing_id);
+    cleanup();
+    stop = () => {};
+  });
+  it("ignores input events a page script made up", () => {
+    const track = vi.fn();
+    stop = observeAdUnits(track);
+    const unit = document.querySelector("[data-ad-delivery]")!;
+    unit.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    (unit.querySelector("a") as HTMLAnchorElement).addEventListener("click", (e) => e.preventDefault());
+    (unit.querySelector("a") as HTMLAnchorElement).click();
+    unit.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true }));
+    unit.dispatchEvent(new Event("touchstart", { bubbles: true }));
+    vi.advanceTimersByTime(5000);
+    expect(Array.from(document.querySelectorAll("a"), (a) => a.getAttribute("href")).some((href) => href!.includes("v="))).toBe(false);
+  });
+  it("stamps only the unit's own counted links", () => {
+    const other = "0192f8a0-1234-7abc-8def-0123456789ff";
+    document.body.innerHTML = `<div data-ad-delivery="${DELIVERY.toUpperCase()}">
+      <a id="main" href="/go/${DELIVERY}?to=x&s=y#top">ad</a>
+      <a id="direct" href="/go/${DELIVERY}?to=x&s=y&direct=1">pricing</a>
+      <a id="other" href="/go/${other}">another unit</a>
+      <a id="policy" href="/advertising">policy</a>
+      <a id="outside" href="https://example.com/go/${DELIVERY}">elsewhere</a>
+      <a id="odd" href="/go/${DELIVERY}/extra">odd</a>
+    </div>`;
+    const unit = document.querySelector("[data-ad-delivery]")!;
+    const id = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+    stampAdLinks(unit, id);
+    stampAdLinks(unit, id);
+    const href = (name: string) => document.getElementById(name)!.getAttribute("href");
+    expect(href("main")).toBe(`/go/${DELIVERY}?to=x&s=y&v=${id}#top`);
+    expect(href("direct")).toBe(`/go/${DELIVERY}?to=x&s=y&direct=1`);
+    expect(href("other")).toBe(`/go/${other}`);
+    expect(href("policy")).toBe("/advertising");
+    expect(href("outside")).toBe(`https://example.com/go/${DELIVERY}`);
+    expect(href("odd")).toBe(`/go/${DELIVERY}/extra`);
+    // A later showing replaces an earlier one, never adds a second.
+    stampAdLinks(unit, "11111111-2222-4333-8444-555555555555");
+    expect(href("main")).toBe(`/go/${DELIVERY}?to=x&s=y&v=11111111-2222-4333-8444-555555555555#top`);
+    // Taking it out leaves the link as it was rendered.
+    stampAdLinks(unit, null);
+    stampAdLinks(unit, null);
+    expect(href("main")).toBe(`/go/${DELIVERY}?to=x&s=y#top`);
+    expect(href("direct")).toBe(`/go/${DELIVERY}?to=x&s=y&direct=1`);
+  });
+  it("makes a showing without randomUUID and none without a random source", () => {
+    const real = globalThis.crypto;
+    try {
+      Object.defineProperty(globalThis, "crypto", { configurable: true, value: { getRandomValues: (a: Uint8Array) => real.getRandomValues(a) } });
+      const made = newShowingId();
+      expect(made).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+      expect(newShowingId()).not.toBe(made);
+      Object.defineProperty(globalThis, "crypto", { configurable: true, value: undefined });
+      expect(newShowingId()).toBeNull();
+      const track = vi.fn();
+      stop = observeAdUnits(track);
+      expect(track.mock.calls[0][0].properties).not.toHaveProperty("showing_id");
+      expect(document.querySelector(`a[href^="/go/"]`)!.getAttribute("href")).not.toContain("v=");
+    } finally {
+      Object.defineProperty(globalThis, "crypto", { configurable: true, value: real });
+    }
   });
   it("marks impressions unmeasurable and never emits a view without an IntersectionObserver", () => {
     delete (window as unknown as { IntersectionObserver?: unknown }).IntersectionObserver;
