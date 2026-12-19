@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { AdSlot, AdUnit } from "./ad-slot";
 import { AD_FORMAT_KEYS, AD_ABOUT_SENTENCE, type AdDelivery, type AdFormatKey, type AdPlan } from "./ads";
-import { observeAdUnits } from "./ads-observe";
+import { newShowingId, observeAdUnits, stampAdLinks } from "./ads-observe";
 
 const DELIVERY = "0192f8a0-1234-7abc-8def-0123456789ab";
 const DESTINATION = "https://mergeyard.com/?utm_source=paper";
@@ -141,9 +141,11 @@ describe("ad measurement", () => {
     const track = vi.fn();
     stop = observeAdUnits(track);
     expect(track).toHaveBeenCalledTimes(1);
+    const showing = track.mock.calls[0][0].properties.showing_id;
+    expect(showing).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
     expect(track.mock.calls[0][0]).toEqual({
       event_name: "ad_impression",
-      properties: { delivery_id: DELIVERY, placement: "leaderboard", format: "band", measurement_version: 2, measurable: true },
+      properties: { delivery_id: DELIVERY, placement: "leaderboard", format: "band", measurement_version: 2, measurable: true, showing_id: showing },
     });
     const io = FakeIntersectionObserver.instances[0];
     const unit = document.querySelector("[data-ad-delivery]")!;
@@ -158,10 +160,77 @@ describe("ad measurement", () => {
     vi.advanceTimersByTime(1);
     expect(track).toHaveBeenCalledTimes(2);
     expect(track.mock.calls[1][0].event_name).toBe("ad_viewed");
+    expect(track.mock.calls[1][0].properties.showing_id).toBe(showing);
     io.emit(unit, 0.2);
     io.emit(unit, 0.9);
     vi.advanceTimersByTime(1500);
     expect(track).toHaveBeenCalledTimes(2);
+  });
+  it("writes this page view's showing into the unit's counted links and keeps it there", async () => {
+    const track = vi.fn();
+    const links = () => Array.from(document.querySelectorAll<HTMLAnchorElement>(`a[href^="/go/${DELIVERY}"]`), (a) => a.getAttribute("href"));
+    expect(links().length).toBeGreaterThan(0);
+    expect(links().every((href) => !href!.includes("v="))).toBe(true);
+    stop = observeAdUnits(track);
+    const showing = track.mock.calls[0][0].properties.showing_id as string;
+    expect(links().every((href) => new URL(href!, "https://paper.example").searchParams.get("v") === showing)).toBe(true);
+    // The framework replaces the unit's nodes: the same showing is written again, with no second impression.
+    const unit = document.querySelector("[data-ad-delivery]")!;
+    unit.querySelectorAll("a").forEach((a) => a.setAttribute("href", `/go/${DELIVERY}?to=abc&s=def`));
+    unit.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    expect(links()).toEqual(links().map(() => `/go/${DELIVERY}?to=abc&s=def&v=${showing}`));
+    unit.querySelectorAll("a").forEach((a) => a.setAttribute("href", `/go/${DELIVERY}`));
+    unit.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    expect(links()).toEqual(links().map(() => `/go/${DELIVERY}?v=${showing}`));
+    expect(track).toHaveBeenCalledTimes(1);
+    // Another page view of the same stored copy has its own showing.
+    stop();
+    document.body.innerHTML = renderToStaticMarkup(<AdUnit delivery={delivery("band")} placement="leaderboard" />);
+    const second = vi.fn();
+    stop = observeAdUnits(second);
+    expect(second.mock.calls[0][0].properties.showing_id).not.toBe(showing);
+  });
+  it("stamps only the unit's own counted links", () => {
+    const other = "0192f8a0-1234-7abc-8def-0123456789ff";
+    document.body.innerHTML = `<div data-ad-delivery="${DELIVERY.toUpperCase()}">
+      <a id="main" href="/go/${DELIVERY}?to=x&s=y#top">ad</a>
+      <a id="direct" href="/go/${DELIVERY}?to=x&s=y&direct=1">pricing</a>
+      <a id="other" href="/go/${other}">another unit</a>
+      <a id="policy" href="/advertising">policy</a>
+      <a id="outside" href="https://example.com/go/${DELIVERY}">elsewhere</a>
+      <a id="odd" href="/go/${DELIVERY}/extra">odd</a>
+    </div>`;
+    const unit = document.querySelector("[data-ad-delivery]")!;
+    const id = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+    stampAdLinks(unit, id);
+    stampAdLinks(unit, id);
+    const href = (name: string) => document.getElementById(name)!.getAttribute("href");
+    expect(href("main")).toBe(`/go/${DELIVERY}?to=x&s=y&v=${id}#top`);
+    expect(href("direct")).toBe(`/go/${DELIVERY}?to=x&s=y&direct=1`);
+    expect(href("other")).toBe(`/go/${other}`);
+    expect(href("policy")).toBe("/advertising");
+    expect(href("outside")).toBe(`https://example.com/go/${DELIVERY}`);
+    expect(href("odd")).toBe(`/go/${DELIVERY}/extra`);
+    // A later showing replaces an earlier one, never adds a second.
+    stampAdLinks(unit, "11111111-2222-4333-8444-555555555555");
+    expect(href("main")).toBe(`/go/${DELIVERY}?to=x&s=y&v=11111111-2222-4333-8444-555555555555#top`);
+  });
+  it("makes a showing without randomUUID and none without a random source", () => {
+    const real = globalThis.crypto;
+    try {
+      Object.defineProperty(globalThis, "crypto", { configurable: true, value: { getRandomValues: (a: Uint8Array) => real.getRandomValues(a) } });
+      const made = newShowingId();
+      expect(made).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+      expect(newShowingId()).not.toBe(made);
+      Object.defineProperty(globalThis, "crypto", { configurable: true, value: undefined });
+      expect(newShowingId()).toBeNull();
+      const track = vi.fn();
+      stop = observeAdUnits(track);
+      expect(track.mock.calls[0][0].properties).not.toHaveProperty("showing_id");
+      expect(document.querySelector(`a[href^="/go/"]`)!.getAttribute("href")).not.toContain("v=");
+    } finally {
+      Object.defineProperty(globalThis, "crypto", { configurable: true, value: real });
+    }
   });
   it("marks impressions unmeasurable and never emits a view without an IntersectionObserver", () => {
     delete (window as unknown as { IntersectionObserver?: unknown }).IntersectionObserver;

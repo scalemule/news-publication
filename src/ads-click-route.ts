@@ -8,6 +8,10 @@
  * or missing signature goes to `/`. It never redirects to a referrer.
  * With `&direct=1` (the brand kit's secondary link) the route only verifies
  * the property's own signature and redirects; the service is not asked.
+ * The route also passes on what tells a reader's click from a requested
+ * address: the showing the link names (`v`, written by ./ads-observe.ts) and
+ * the fetch metadata the reader's browser sent with this request. The service
+ * decides what counts; nothing here is a reader identifier.
  *
  * `/api/ads/report`: "Report this ad", a plain HTML form that works without
  * JavaScript, proxied to `POST /v1/ads/reports`. The reader is told the
@@ -20,6 +24,32 @@ import { adGateway, adPrivateHeaders, type AdScope } from "./ads-server";
 import { verifyClickFallback } from "./ads-signing";
 
 export const AD_CLICK_TIMEOUT_MS = 2000;
+
+const SHOWING = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const FETCH_TOKEN = /^[a-z-]{1,24}$/;
+
+export type AdClickEvidence = {
+  showing_id?: string;
+  /** `null` when the browser sent no fetch metadata (browsers before 2023). */
+  navigation: { site: string | null; mode: string | null; dest: string | null; user: boolean } | null;
+};
+
+/** What the reader's request to `/go/` says about the click. Malformed values are dropped, never passed on. */
+export function adClickEvidence(request: Request): AdClickEvidence {
+  const token = (name: string) => {
+    const value = request.headers.get(name)?.trim().toLowerCase() ?? "";
+    return FETCH_TOKEN.test(value) ? value : null;
+  };
+  const site = token("sec-fetch-site");
+  const mode = token("sec-fetch-mode");
+  const dest = token("sec-fetch-dest");
+  const user = request.headers.get("sec-fetch-user")?.trim() === "?1";
+  const showing = new URL(request.url).searchParams.get("v") ?? "";
+  return {
+    ...(SHOWING.test(showing) ? { showing_id: showing.toLowerCase() } : {}),
+    navigation: site || mode || dest || user ? { site, mode, dest, user } : null,
+  };
+}
 
 function redirect(location: string, status = 302): Response {
   return new Response(null, {
@@ -56,7 +86,7 @@ export function createAdClickHandler(options: {
           "x-api-key": scope.apiKey,
           "content-type": "application/json",
         },
-        body: JSON.stringify({ delivery_id: id, tier: measurementTier(request.headers) }),
+        body: JSON.stringify({ delivery_id: id, tier: measurementTier(request.headers), ...adClickEvidence(request) }),
         cache: "no-store",
         redirect: "error",
         signal: AbortSignal.timeout(AD_CLICK_TIMEOUT_MS),

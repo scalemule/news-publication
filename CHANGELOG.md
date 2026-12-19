@@ -1,3 +1,7 @@
+## 0.0.155
+
+- Ad clicks are tied to a showing. When `AdsMetrics` first shows a unit it makes one random identifier for that page view, reports it in `ad_impression` and `ad_viewed` as `showing_id`, and writes it into the unit's counted `/go/` links as `v`. `createAdClickHandler` passes the showing and the fetch metadata of the reader's request (`navigation`) to `POST /v1/ads/clicks`. The ad service then counts one click per showing, whenever its reader clicks, and ignores a requested or replayed address. Nothing is stored on the device. A site must allow the `showing_id` event property in its own analytics schema, or its clicks stay on the older 30-minute rule. No change to markup, props or routes.
+
 ## 0.0.154
 
 - Publications can pass an optional `inquiryLink` to `AdSlot`, `AdUnit` or `AdControls`. It appears in the disclosure bar and About panel, separate from the advertiser’s click links. Existing placements keep their current markup by default. The publisher supplies the link and decides which deliveries qualify.
