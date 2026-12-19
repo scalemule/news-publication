@@ -177,14 +177,24 @@ describe("ad measurement", () => {
     const showing = track.mock.calls[0][0].properties.showing_id as string;
     // Shown and reported, and the page's links still say nothing: a program that copies them has no showing.
     expect(named()).toEqual(all(null));
-    // Scrolling with a finger that starts on the unit is not a click.
-    unit().dispatchEvent(new Event("touchstart", { bubbles: true }));
+    const touch = (type: string, x = 100, y = 100) =>
+      Object.assign(new Event(type, { bubbles: true }), { touches: type === "touchend" ? [] : [{ clientX: x, clientY: y }] });
+    // Moving the pointer over the unit is not a click.
+    unit().dispatchEvent(new MouseEvent("mousemove", { bubbles: true }));
+    unit().dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+    unit().dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    expect(named()).toEqual(all(null));
+    // Scrolling with a finger that starts on the unit is not one either.
+    unit().dispatchEvent(touch("touchstart"));
     vi.advanceTimersByTime(120);
-    unit().dispatchEvent(new Event("touchmove", { bubbles: true }));
+    unit().dispatchEvent(touch("touchmove", 100, 140));
     vi.advanceTimersByTime(2000);
     expect(named()).toEqual(all(null));
-    // Pressing the left button is not one either; the click that follows is.
-    unit().dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
+    // A quick tap ends before the hold; the click that follows it is one.
+    unit().dispatchEvent(touch("touchstart"));
+    vi.advanceTimersByTime(90);
+    unit().dispatchEvent(touch("touchend"));
+    vi.advanceTimersByTime(2000);
     expect(named()).toEqual(all(null));
     unit().dispatchEvent(new MouseEvent("click", { bubbles: true }));
     expect(named()).toEqual(all(showing));
@@ -194,20 +204,23 @@ describe("ad measurement", () => {
     vi.advanceTimersByTime(1);
     expect(named()).toEqual(all(null));
     expect(links().every((href) => !href.includes("v="))).toBe(true);
-    // Middle click, context menu, drag and a held touch each name it again.
+    // A mouse press (a drag reads the address next), a middle click and a context menu each name it again.
     for (const event of [
+      new MouseEvent("mousedown", { bubbles: true, button: 0 }),
       new MouseEvent("mousedown", { bubbles: true, button: 1 }),
       new MouseEvent("auxclick", { bubbles: true, button: 1 }),
       new MouseEvent("contextmenu", { bubbles: true }),
-      new Event("dragstart", { bubbles: true }),
     ]) {
       unit().dispatchEvent(event);
       expect(named()).toEqual(all(showing));
       vi.advanceTimersByTime(60000);
       expect(named()).toEqual(all(null));
     }
-    unit().dispatchEvent(new Event("touchstart", { bubbles: true }));
-    vi.advanceTimersByTime(349);
+    // A held finger trembles a few pixels; the hold still names it.
+    unit().dispatchEvent(touch("touchstart"));
+    vi.advanceTimersByTime(150);
+    unit().dispatchEvent(touch("touchmove", 104, 97));
+    vi.advanceTimersByTime(199);
     expect(named()).toEqual(all(null));
     vi.advanceTimersByTime(1);
     expect(named()).toEqual(all(showing));
@@ -216,8 +229,10 @@ describe("ad measurement", () => {
     unit().dispatchEvent(new MouseEvent("click", { bubbles: true }));
     expect(links()).toEqual(links().map(() => `/go/${DELIVERY}?to=abc&s=def&v=${showing}`));
     expect(track).toHaveBeenCalledTimes(1);
-    // Another page view of the same stored copy has its own showing.
+    // Stopping leaves the links as rendered.
     stop();
+    expect(links().every((href) => !href.includes("v="))).toBe(true);
+    // Another page view of the same stored copy has its own showing.
     document.body.innerHTML = renderToStaticMarkup(<AdUnit delivery={delivery("band")} placement="leaderboard" />);
     const second = vi.fn();
     stop = observeAdUnits(second, document, () => true);

@@ -14,9 +14,9 @@
  * browser reported.
  *
  * The identifier is written into the unit's `/go/` links as `v` only when a
- * real input event lands on the unit: a click (pointer, touch or keyboard), a
- * middle click, a context menu, a drag or a long press. It is taken out again
- * a minute later. Programs copy every link they find on a page, before and
+ * real input event lands on the unit: a mouse press, a click (pointer, touch
+ * or keyboard), a middle click, a context menu or a long press. It is taken
+ * out again a minute later. Programs copy every link they find on a page, before and
  * after its scripts run, and request them for weeks; a link they copy names no
  * showing. This works the same in every browser, which fetch metadata does
  * not: Safari sends no "a person started this" flag.
@@ -30,6 +30,8 @@ export const AD_VIEW_THRESHOLD = 0.5;
 export const AD_VIEW_DWELL_MS = 1000;
 /** A touch held this long on a unit is about to open the link menu. */
 export const AD_LONG_PRESS_MS = 350;
+/** A held finger never stays perfectly still; past this many pixels it is a scroll. */
+export const AD_LONG_PRESS_SLOP_PX = 10;
 /** How long a link keeps its showing after an input event that did not leave the page. */
 export const AD_LINK_STAMP_MS = 60000;
 
@@ -129,7 +131,7 @@ export function observeAdUnits(
     void track({ event_name: "ad_impression", properties: adUnitProperties(el, measurable(el), showing) });
   }
   const stamped = new Map<Element, number>();
-  const presses = new Map<Element, number>();
+  const presses = new Map<Element, { timer: number; x: number; y: number }>();
   /** A real input event landed on the unit: its links name the showing for the next minute. */
   function stamp(el: Element) {
     impression(el);
@@ -147,8 +149,8 @@ export function observeAdUnits(
     );
   }
   function release(el: Element) {
-    const timer = presses.get(el);
-    if (timer !== undefined) window.clearTimeout(timer);
+    const press = presses.get(el);
+    if (press) window.clearTimeout(press.timer);
     presses.delete(el);
   }
   function cancel(el: Element) {
@@ -208,29 +210,39 @@ export function observeAdUnits(
   }
   const unitOf = (event: Event) => (event.target as Element | null)?.closest?.("[data-ad-delivery]") ?? null;
   /**
-   * The link is about to be followed, opened elsewhere or copied by a person.
-   * A click covers pointer, touch and keyboard. Scrolling with a finger on the
-   * unit is none of these, so a touch only counts once it has been held.
+   * The link is about to be followed, opened elsewhere, dragged or copied by a
+   * person. A click covers pointer, touch and keyboard; a mouse press comes
+   * before a drag reads the address. Moving the pointer over the unit, or
+   * scrolling with a finger on it, is none of these.
    */
   function onIntent(event: Event) {
     if (!real(event)) return;
     const unit = unitOf(event);
-    if (!unit) return;
-    if (event.type === "mousedown" && (event as MouseEvent).button === 0) return;
-    stamp(unit);
+    if (unit) stamp(unit);
   }
+  const point = (event: Event) => {
+    const touch = (event as TouchEvent).touches?.[0];
+    return touch ? { x: touch.clientX, y: touch.clientY } : null;
+  };
+  /** A touch counts once it has been held in place: the link menu is about to open. */
   function onTouch(event: Event) {
     const unit = unitOf(event);
     if (!unit) return;
+    if (event.type === "touchmove") {
+      const press = presses.get(unit);
+      const at = point(event);
+      if (press && at && Math.hypot(at.x - press.x, at.y - press.y) <= AD_LONG_PRESS_SLOP_PX) return;
+    }
     release(unit);
     if (event.type !== "touchstart" || !real(event)) return;
-    presses.set(
-      unit,
-      window.setTimeout(() => {
+    const at = point(event) ?? { x: 0, y: 0 };
+    presses.set(unit, {
+      ...at,
+      timer: window.setTimeout(() => {
         presses.delete(unit);
         stamp(unit);
       }, AD_LONG_PRESS_MS),
-    );
+    });
   }
   function onClick(event: Event) {
     const target = event.target as Element | null;
@@ -250,7 +262,7 @@ export function observeAdUnits(
   mo?.observe(root.body, { childList: true, subtree: true });
   root.addEventListener("visibilitychange", onVisibility);
   root.addEventListener("click", onClick);
-  const intents = ["click", "auxclick", "contextmenu", "mousedown", "dragstart"] as const;
+  const intents = ["mousedown", "click", "auxclick", "contextmenu"] as const;
   const touches = ["touchstart", "touchmove", "touchend", "touchcancel"] as const;
   intents.forEach((name) => root.addEventListener(name, onIntent, { capture: true }));
   touches.forEach((name) => root.addEventListener(name, onTouch, { capture: true, passive: true }));
@@ -262,8 +274,11 @@ export function observeAdUnits(
     root.removeEventListener("click", onClick);
     intents.forEach((name) => root.removeEventListener(name, onIntent, { capture: true }));
     touches.forEach((name) => root.removeEventListener(name, onTouch, { capture: true }));
-    stamped.forEach((timer) => window.clearTimeout(timer));
-    presses.forEach((timer) => window.clearTimeout(timer));
+    stamped.forEach((timer, el) => {
+      window.clearTimeout(timer);
+      stampAdLinks(el, null);
+    });
+    presses.forEach((press) => window.clearTimeout(press.timer));
   };
 }
 
