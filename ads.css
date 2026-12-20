@@ -232,38 +232,40 @@
 .sm-ad--showcase .sm-ad-creative .sm-ad-image { width: 100%; border: 1px solid var(--sm-ad-fg-muted, #d6e5dd); }
 .sm-ad--showcase .sm-ad-creative .sm-ad-actions { justify-items: start; }
 
-/* Photo mode: the photograph fills the unit; copy sits on a scrim at the
-   bottom, or beside the photograph on a wide band. */
+/* Photo mode: the photograph is never dimmed and never has copy over it. It
+   sits above the copy in a narrow container and beside it in a wide one, so the
+   same 3:2 picture works in every slot. */
 .sm-ad--photo .sm-ad-box .sm-ad-creative {
-  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: "panel";
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas: "photo" "panel";
+  align-items: stretch;
   gap: 0;
   padding: 0;
+  min-height: 0;
   overflow: hidden;
 }
-.sm-ad--photo .sm-ad-creative .sm-ad-photo { position: absolute; inset: 0; display: block; aspect-ratio: auto; }
-.sm-ad--photo .sm-ad-creative .sm-ad-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.sm-ad--photo .sm-ad-creative .sm-ad-photo { grid-area: photo; position: relative; display: block; width: 100%; min-height: 0; overflow: hidden; background: var(--sm-ad-logo-field); }
+.sm-ad--photo .sm-ad-creative .sm-ad-photo img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
 .sm-ad--photo .sm-ad-creative .sm-ad-panel-copy {
   grid-area: panel;
-  position: relative;
-  z-index: 1;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-areas: "brand" "copy" "actions";
-  gap: 16px;
-  align-self: end;
-  padding: 120px 28px 28px;
-  background: linear-gradient(to top, var(--sm-ad-scrim, rgba(23, 61, 50, 0.94)) 0%, var(--sm-ad-scrim, rgba(23, 61, 50, 0.94)) 62%, var(--sm-ad-scrim-clear, rgba(23, 61, 50, 0)) 100%);
+  align-content: center;
+  gap: 18px;
+  padding: 24px;
 }
-.sm-ad--photo .sm-ad-creative .sm-ad-wordmark { font-size: 3rem; }
-.sm-ad--photo .sm-ad-creative .sm-ad-headline { font-size: clamp(1.5rem, 2.6cqi, 2.25rem); max-width: 18ch; }
-.sm-ad--photo .sm-ad-creative .sm-ad-actions { justify-items: start; }
-.sm-ad--photo.sm-ad--band .sm-ad-box .sm-ad-creative { min-height: 280px; }
-.sm-ad--photo.sm-ad--column .sm-ad-box .sm-ad-creative { min-height: 520px; }
-.sm-ad--photo.sm-ad--inline_card .sm-ad-box .sm-ad-creative { min-height: 350px; }
-.sm-ad--photo.sm-ad--partner_footer .sm-ad-box .sm-ad-creative { min-height: 240px; }
+.sm-ad--photo .sm-ad-creative .sm-ad-copy { gap: 10px; }
+.sm-ad--photo .sm-ad-creative .sm-ad-wordmark { font-size: 2.5rem; }
+.sm-ad--photo .sm-ad-creative .sm-ad-headline { font-size: clamp(1.625rem, 3cqi, 2.5rem); max-width: 18ch; }
+/* A logo reads like an app listing: the mark, the name, and one line under it. */
+.sm-ad--photo.sm-ad--logo .sm-ad-creative .sm-ad-brand { grid-template-columns: auto minmax(0, 1fr); grid-template-rows: minmax(min-content, 1fr) auto minmax(min-content, 1fr); justify-items: start; align-items: center; gap: 0 12px; }
+.sm-ad--photo.sm-ad--logo .sm-ad-creative .sm-ad-brand > .sm-ad-logo { grid-column: 1; grid-row: 1 / span 3; width: 48px; height: 48px; }
+.sm-ad--photo.sm-ad--logo .sm-ad-creative .sm-ad-advertiser { grid-column: 2; grid-row: 1; align-self: end; color: var(--sm-ad-fg, #ffffff); }
+.sm-ad--photo.sm-ad--logo .sm-ad-creative .sm-ad-eyebrow { grid-column: 2; grid-row: 2; }
+.sm-ad--photo.sm-ad--logo .sm-ad-creative .sm-ad-context { grid-column: 2; grid-row: 3; align-self: start; max-width: 36ch; line-height: 1.4; }
 .sm-ad--photo.sm-ad--column .sm-ad-box .sm-ad-secondary { justify-self: center; padding: 0 28px 20px; }
 
 /* Artwork mode: finished art fills the reserved box; nothing is drawn over it. */
@@ -415,12 +417,6 @@ form.sm-ad-panel { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12
   .sm-ad--partner_footer .sm-ad-box .sm-ad-creative { min-height: 300px; }
   .sm-ad--showcase .sm-ad-box .sm-ad-creative { min-height: 560px; }
   .sm-ad--inline_card .sm-ad-creative .sm-ad-image, .sm-ad--showcase .sm-ad-creative .sm-ad-image { width: 100%; }
-  /* Photo mode on a phone: the photograph fills the box, copy on the scrim. */
-  .sm-ad--photo .sm-ad-box .sm-ad-creative { grid-template-columns: minmax(0, 1fr); grid-template-areas: "panel"; padding: 0; }
-  .sm-ad--photo .sm-ad-creative .sm-ad-panel-copy { padding: 140px 24px 24px; }
-  .sm-ad--photo.sm-ad--band .sm-ad-box .sm-ad-creative { min-height: 360px; }
-  .sm-ad--photo.sm-ad--column .sm-ad-box .sm-ad-creative { min-height: 360px; }
-  .sm-ad--photo.sm-ad--partner_footer .sm-ad-box .sm-ad-creative { min-height: 300px; }
   /* Artwork: the mobile art replaces the desktop art. */
   .sm-ad--artwork .sm-ad-artwork--responsive .sm-ad-art--desktop { display: none; }
   .sm-ad--artwork .sm-ad-artwork--responsive .sm-ad-art--mobile { display: block; }
@@ -477,21 +473,18 @@ form.sm-ad-panel { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12
   .sm-ad--band .sm-ad-box .sm-ad-secondary,
   .sm-ad--column .sm-ad-box .sm-ad-secondary,
   .sm-ad--partner_footer .sm-ad-box .sm-ad-secondary { justify-self: end; padding: 0 32px 20px; }
-  .sm-ad--photo .sm-ad-box .sm-ad-creative { grid-template-columns: minmax(0, 1fr); grid-template-areas: "panel"; padding: 0; }
 }
-/* Wide band and footer in photo mode: the photograph on the left (55%), copy on the brand surface. */
+/* Photo mode, after every format rule above: one layout for all formats. */
+@container (max-width: 600px) {
+  .sm-ad--photo[class] .sm-ad-box .sm-ad-creative { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "photo" "panel"; gap: 0; padding: 0; min-height: 0; align-content: stretch; }
+}
+@container (min-width: 601px) {
+  .sm-ad--photo[class] .sm-ad-box .sm-ad-creative { grid-template-columns: 48% minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); grid-template-areas: "photo panel"; gap: 0; padding: 0; min-height: 300px; align-content: stretch; }
+  .sm-ad--photo[class] .sm-ad-creative .sm-ad-photo { height: 100%; aspect-ratio: auto !important; }
+  .sm-ad--photo[class] .sm-ad-creative .sm-ad-panel-copy { padding: 28px 32px; }
+  .sm-ad--photo[class] .sm-ad-creative .sm-ad-actions { justify-items: start; justify-self: start; }
+}
 @container (min-width: 960px) {
-  .sm-ad--photo.sm-ad--band .sm-ad-box .sm-ad-creative,
-  .sm-ad--photo.sm-ad--partner_footer .sm-ad-box .sm-ad-creative {
-    grid-template-columns: 55% minmax(0, 1fr);
-    grid-template-areas: "photo panel";
-  }
-  .sm-ad--photo.sm-ad--band .sm-ad-creative .sm-ad-photo,
-  .sm-ad--photo.sm-ad--partner_footer .sm-ad-creative .sm-ad-photo { grid-area: photo; position: relative; inset: auto; height: 100%; }
-  .sm-ad--photo.sm-ad--band .sm-ad-creative .sm-ad-panel-copy,
-  .sm-ad--photo.sm-ad--partner_footer .sm-ad-creative .sm-ad-panel-copy {
-    align-self: center;
-    padding: 40px 48px;
-    background: none;
-  }
+  .sm-ad--photo[class] .sm-ad-box .sm-ad-creative { grid-template-columns: 55% minmax(0, 1fr); min-height: 360px; }
+  .sm-ad--photo[class] .sm-ad-creative .sm-ad-panel-copy { gap: 22px; padding: 40px 56px; }
 }

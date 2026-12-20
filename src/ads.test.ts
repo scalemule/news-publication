@@ -193,3 +193,29 @@ describe("brand kit and creative modes", () => {
     expect(none?.content.artwork).toBeUndefined();
   });
 });
+
+describe("adReaderDevice", () => {
+  it("names the device class and nothing finer", async () => {
+    const { adReaderDevice } = await import("./ads");
+    const cases: [string | null | undefined, string][] = [
+      ["Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 Version/27.2 Mobile/15E148 Safari/604.1", "iphone"],
+      ["Mozilla/5.0 (iPhone; CPU iPhone OS 27_2_1 like Mac OS X) AppleWebKit/605.1.15 CriOS/158.0 Mobile/15E148 Safari/604.1", "iphone"],
+      ["Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile/15E148 Safari/604.1", "ipad"],
+      ["Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/27.0 Safari/605.1.15", "mac"],
+      ["Mozilla/5.0 (Linux; Android 16; Pixel 9) AppleWebKit/537.36 Chrome/143.0.0.0 Mobile Safari/537.36", "android"],
+      ["Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/143.0.0.0 Safari/537.36", "windows"],
+      ["Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/143.0.0.0 Safari/537.36", "other"],
+      ["", "other"], [null, "other"], [undefined, "other"],
+    ];
+    for (const [ua, device] of cases) expect(adReaderDevice(ua), String(ua)).toBe(device);
+  });
+});
+
+describe("photo ads", () => {
+  it("never put copy on a dimmed photograph", async () => {
+    const css = (await import("node:fs")).readFileSync(new URL("../ads.css", import.meta.url), "utf8");
+    const photo = css.split("}").filter((rule) => rule.includes(".sm-ad--photo"));
+    expect(photo.length).toBeGreaterThan(5);
+    expect(photo.join("}")).not.toMatch(/scrim|gradient/);
+  });
+});
