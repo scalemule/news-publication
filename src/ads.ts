@@ -60,7 +60,8 @@ export type AdPlanRequest = {
     sidebar: boolean;
   };
   placements: AdPlacementKey[];
-  reader: { tier: AdMeasurementTier };
+  /** `device` lets a campaign reach only some devices; leave it out of a description many readers share. */
+  reader: { tier: AdMeasurementTier; device?: AdReaderDevice };
   /** Forwarded from `?sm_ad_preview=`; a signed token that forces one creative revision. */
   preview_token?: string;
 };
@@ -450,6 +451,23 @@ const TIERS = new Set<string>(["cookieless", "performance", "advertising"]);
 const FORMATS = new Set<string>(AD_FORMAT_KEYS);
 const MODES = new Set<string>(["typographic", "photo", "artwork"]);
 const isUnit = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 1;
+
+/** The only thing about a reader's device the ad service is told. */
+export type AdReaderDevice = "iphone" | "ipad" | "mac" | "android" | "windows" | "other";
+
+/**
+ * The reader's device class from the browser's own name. An iPad in its default
+ * desktop mode names itself a Mac and is read as one. Never send the name itself.
+ */
+export function adReaderDevice(userAgent: string | null | undefined): AdReaderDevice {
+  const ua = userAgent ?? "";
+  if (/\b(iPhone|iPod)\b/.test(ua)) return "iphone";
+  if (/\biPad\b/.test(ua)) return "ipad";
+  if (/\bAndroid\b/i.test(ua)) return "android";
+  if (/\bWindows\b/.test(ua)) return "windows";
+  if (/\bMacintosh\b/.test(ua)) return "mac";
+  return "other";
+}
 
 /** True when `art` is exactly the box for `key` (or the 3:2 ratio for the mobile card). */
 export function artworkFits(key: AdArtworkKey, art: AdImage): boolean {
