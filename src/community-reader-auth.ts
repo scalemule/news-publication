@@ -53,6 +53,7 @@ export function createCommunityReaderAuth(options: {
   issuerOrigin: string;
   enabled: boolean;
   appleSignIn: boolean;
+  facebookSignIn?: boolean;
   emailSignIn: boolean;
 }) {
   const names = readerSsoCookieNames(options.prefix);
@@ -75,6 +76,7 @@ export function createCommunityReaderAuth(options: {
       issuerOrigin: options.issuerOrigin,
       enabled: options.enabled, emailSignIn: options.emailSignIn,
       appleSignIn: options.appleSignIn,
+      facebookSignIn: options.facebookSignIn,
       request: async (path, init) => {
         if (!path.startsWith('/v1/auth/') || path.includes('..')) throw new Error('Invalid auth path');
         const response = await fetch(new URL(path, config.gatewayUrl), {
@@ -115,7 +117,7 @@ export function createCommunityReaderAuth(options: {
           (request.headers.has('sec-fetch-dest') && request.headers.get('sec-fetch-dest') !== 'document')))
           return authJson({error: 'Open sign-in from this website.'}, 403);
         const provider = url.searchParams.get('provider') || 'google';
-        if (provider !== 'google' && provider !== 'email' && provider !== 'apple') return authJson({error: 'Choose an available sign-in method.'}, 400);
+        if (provider !== 'google' && provider !== 'email' && provider !== 'apple' && provider !== 'facebook') return authJson({error: 'Choose an available sign-in method.'}, 400);
         if (silent && !shouldResume(jar)) {
           return authRedirect(origin, localReturnPath(url.searchParams.get('next')) || account, []);
         }
