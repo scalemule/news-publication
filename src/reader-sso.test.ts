@@ -189,6 +189,31 @@ describe("startSignIn", () => {
     expect(result.ok).toBe(true);
     expect(h.calls[0].path).toContain("upstream=scalemule_consumer");
   });
+  it("gates Facebook and preserves the selected provider and explicit newsletter consent", async () => {
+    const h = harness();
+    expect(await startSignIn(h.config, { mode: "interactive", provider: "facebook", cookies: jar({}) })).toMatchObject({ ok: false, status: 404 });
+    expect(h.calls).toHaveLength(0);
+    h.config.facebookSignIn = true;
+    for (const subscribe of [false, true]) {
+      const result = await startSignIn(h.config, { mode: "interactive", provider: "facebook", subscribe, cookies: jar({}) });
+      expect(result.ok).toBe(true);
+      if (!result.ok) throw new Error("Facebook start failed");
+      expect(h.calls.at(-1)?.path).toContain("upstream=facebook");
+      expect(openReaderFlow(result.cookies[0].value, KEY, NOW)).toMatchObject({ provider: "facebook", subscribe });
+    }
+  });
+  it("does not redirect an Facebook reader to a different or ambiguous provider", async () => {
+    const base = new URL("https://api.ledvery.com/authorize");
+    base.search = new URLSearchParams({ client_id: "napsite-paper", response_type: "code", scope: "openid email",
+      nonce: "n-1", state: "st-1", redirect_uri: CALLBACK, code_challenge_method: "S256", code_challenge: "abc" }).toString();
+    for (const suffix of ["", "&upstream=google", "&upstream=facebook&upstream=google"]) {
+      const h = harness({ authorize: { status: 200, body: { data: { url: base.href + suffix, state: "st-1" } } } });
+      h.config.facebookSignIn = true;
+      expect(await startSignIn(h.config, { mode: "interactive", provider: "facebook", cookies: jar({}) }))
+        .toMatchObject({ ok: false, cookies: [], reason: "unavailable" });
+    }
+  });
+
   it("gates Apple and preserves the selected provider and explicit newsletter consent", async () => {
     const h = harness();
     expect(await startSignIn(h.config, { mode: "interactive", provider: "apple", cookies: jar({}) })).toMatchObject({ ok: false, status: 404 });
