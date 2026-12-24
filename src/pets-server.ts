@@ -3,6 +3,7 @@ import { buildClientContextHeaders, type ClientContext } from "@scalemule/sdk";
 import type { PublicAcknowledgment } from "./sponsorships";
 import { PET_SLUG, PET_UUID, petReferences, type PetResource } from "./pets";
 export type PetScope = {
+  acceptVerifiedPhone?: boolean;
   apiKey: string;
   gatewayUrl: string;
   origin: string;

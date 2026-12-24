@@ -70,11 +70,11 @@ export function petCollectionRequest<T>(scope: PetScope, suffix = "") {
 export async function petReaderAuthenticated(scope: PetScope) {
   if (!scope.accessToken) return false;
   try {
-    const me = await petRequest<{ id: string; email_verified: boolean }>(
+    const me = await petRequest<{ id: string; email_verified: boolean; phone_verified?: boolean }>(
       scope,
       "/v1/auth/me",
     );
-    return Boolean(me.id && me.email_verified);
+    return Boolean(me.id && (me.email_verified === true || (scope.acceptVerifiedPhone && me.phone_verified === true)));
   } catch {
     return false;
   }
