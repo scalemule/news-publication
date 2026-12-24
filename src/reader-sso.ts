@@ -63,7 +63,14 @@ export function readerSsoCookieNames(prefix: string): ReaderSsoCookieNames {
   };
 }
 
-/** One Set-Cookie instruction. Every reader cookie is host-only, HttpOnly, Secure and Lax. */
+// Only the non-authoritative provider label is visible to the sign-in card.
+// All session, proof and transaction cookies remain HttpOnly.
+const LAST_METHOD = "__Host-sm-ledvery-last";
+function rememberMethod(cookies: CookieInstruction[], method: string) {
+  if (["facebook", "google", "apple", "email", "phone"].includes(method)) {
+    cookies.push({ name: LAST_METHOD, value: method, maxAge: 30 * 86400 });
+  }
+}
 export type CookieInstruction = { name: string; value: string; maxAge?: number; expires?: Date };
 export const readerSsoCookieOptions = { httpOnly: true, secure: true, sameSite: "lax" as const, path: "/" };
 const clear = (name: string): CookieInstruction => ({ name, value: "", maxAge: 0 });
@@ -80,6 +87,7 @@ export function applyCookies(
   for (const cookie of cookies) {
     jar.set(cookie.name, cookie.value, {
       ...readerSsoCookieOptions,
+      httpOnly: cookie.name !== LAST_METHOD,
       ...(cookie.maxAge !== undefined ? { maxAge: cookie.maxAge } : {}),
       ...(cookie.expires ? { expires: cookie.expires } : {}),
     });
@@ -88,7 +96,7 @@ export function applyCookies(
 
 /** The same instruction as a raw Set-Cookie header value. */
 export function setCookieHeader(cookie: CookieInstruction): string {
-  const parts = [`${cookie.name}=${cookie.value}`, "Path=/", "HttpOnly", "Secure", "SameSite=Lax"];
+  const parts = [`${cookie.name}=${cookie.value}`, "Path=/", ...(cookie.name === LAST_METHOD ? [] : ["HttpOnly"]), "Secure", "SameSite=Lax"];
   if (cookie.maxAge !== undefined) parts.push(`Max-Age=${cookie.maxAge}`);
   if (cookie.expires) parts.push(`Expires=${cookie.expires.toUTCString()}`);
   return parts.join("; ");
@@ -167,6 +175,8 @@ export type ReaderSsoConfig = {
   issuerOrigin?: string;
   /** Explicit email sign-in through Ledvery (env LEDVERY_EMAIL_SIGNIN); off by default. */
   emailSignIn?: boolean;
+  /** Opt in only on sites that accept verified phone sessions without email. */
+  phoneSignIn?: boolean;
   /** Enable after this publication is registered with the network Apple Services ID. */
   appleSignIn?: boolean;
   /** Explicit opt-in after the issuer has enabled Facebook Login for this client. */
@@ -419,7 +429,7 @@ export async function startSignIn(config: ReaderSsoConfig, input: StartSignInInp
   const staleSession: CookieInstruction[] = [];
   if (input.cookies(c.names.session)) {
     const current = await currentUser(c, input.cookies(c.names.session), mode === "silent" ? "passive" : "active");
-    if (current && current.email_verified) {
+    if (current && (current.email_verified || current.phone_verified)) {
       if (mode === "silent" && (!current.needsSsoUpgrade || keepsLocal(input.cookies(c.names.ssoChecked), input.cookies(c.names.session)))) return { ok: false, status: 204, error: "", reason: "session", redirect, cookies: [] };
     } else {
       staleSession.push(clear(c.names.session), clear(c.names.pending));
@@ -473,7 +483,7 @@ export async function startSignIn(config: ReaderSsoConfig, input: StartSignInInp
 // ---------------------------------------------------------------------------
 // Callback
 // ---------------------------------------------------------------------------
-export type SessionUser = { id: string; email_verified: boolean; full_name: string; locale?: string; time_zone?: string; needsSsoUpgrade?: true };
+export type SessionUser = { id: string; email_verified: boolean; phone_verified?: boolean; full_name: string; locale?: string; time_zone?: string; needsSsoUpgrade?: true };
 
 async function currentUser(c: Resolved, token: string | undefined, activity: "active" | "passive" = "active"): Promise<SessionUser | null> {
   if (!token || !SESSION_TOKEN.test(token)) return null;
@@ -484,6 +494,7 @@ async function currentUser(c: Resolved, token: string | undefined, activity: "ac
   return {
     id: me.id,
     email_verified: me.email_verified === true,
+    ...(c.phoneSignIn && me.phone_verified === true ? { phone_verified: true } : {}),
     full_name: typeof me.full_name === "string" ? Array.from(me.full_name.trim()).slice(0, 150).join("") : "",
     locale: typeof me.locale === "string" && me.locale.length <= 35 ? me.locale : undefined,
     time_zone: typeof me.time_zone === "string" && me.time_zone.length <= 64 ? me.time_zone : undefined,
@@ -614,6 +625,7 @@ async function establish(
     if (failed(retired) || (retired.body as { success?: unknown } | null)?.success !== true) throw new Error("session retirement failed");
   }
   cookies.push({ name: c.names.session, value: session.token, expires: session.expiresAt }, clear(c.names.signedOut), clear(c.names.ssoChecked), clear(c.names.pending));
+  if (flow.mode === "interactive") rememberMethod(cookies, flow.provider ?? method);
   emit(c, { name: "reader_signin_completed", properties: { method, mode: flow.mode, is_new: session.isNew ? "true" : "false", transaction: flow.tx } });
   return { kind: "signed-in", location: flow.returnTo || c.accountPath, cookies, token: session.token, expiresAt: session.expiresAt, user, flow, isNew: session.isNew };
 }
@@ -779,6 +791,7 @@ export async function switchAccount(config: ReaderSsoConfig, input: { choice: un
   }
   await logout(input.cookies(c.names.session));
   cookies.push({ name: c.names.session, value: pending.token, expires: new Date(pending.expires) }, clear(c.names.signedOut), clear(c.names.ssoChecked));
+  if (pending.mode === "interactive") rememberMethod(cookies, pending.method);
   emit(c, { name: "reader_signin_completed", properties: { method: "switch", mode: pending.mode, is_new: "false", transaction: pending.tx } });
   return { ok: true, choice: "continue", cookies, token: pending.token, location: pending.returnTo || c.accountPath, subscribe: pending.subscribe && pending.mode === "interactive" };
 }
@@ -822,7 +835,7 @@ export type SessionSummary = { authenticated: false } | { authenticated: true; f
 export async function sessionSummary(config: ReaderSsoConfig, cookies: CookieReader): Promise<SessionSummary> {
   const c = resolve(config);
   const user = await currentUser(c, cookies(c.names.session), "passive");
-  if (!user || !user.email_verified) return { authenticated: false };
+  if (!user || !(user.email_verified || user.phone_verified)) return { authenticated: false };
   return { authenticated: true, full_name: user.full_name, locale: user.locale, time_zone: user.time_zone, ...(user.needsSsoUpgrade && !keepsLocal(cookies(c.names.ssoChecked), cookies(c.names.session)) ? { session_upgrade_required: true as const } : {}) };
 }
 
@@ -844,4 +857,62 @@ export function readerSsoBootFlags(cookies: CookieReader, names: ReaderSsoCookie
     hasSession: Boolean(cookies(names.session)),
     suppressed: Boolean(cookies(names.signedOut) || cookies(names.ssoChecked) === "1" || cookies(names.pending)),
   };
+}
+
+/**
+ * Run only native code actions from createLedverySignInRoutes().POST.
+ * Keep the application's own session, linking and return-path conventions.
+ * Never forward unrelated browser cookies or SDK session cookies.
+ */
+export async function readerCardAction(
+  config: ReaderSsoConfig,
+  request: Request,
+  action: string,
+  post: (request: Request, context: { params: Promise<{ action: string }> }) => Promise<Response>,
+): Promise<Response> {
+  const c = resolve(config);
+  const headers = { "cache-control": "private, no-store", "referrer-policy": "no-referrer", "content-type": "application/json" };
+  const refuse = (status: number) => Response.json({ success: false, error: { code: "UNAVAILABLE" } }, { status, headers });
+  if (request.method !== "POST" || !c.enabled || !c.key || !c.emailSignIn || !/^(email|phone)-(start|finish)$/.test(action)
+      || (action.startsWith("phone-") && !c.phoneSignIn)) return refuse(404);
+  if (request.headers.get("origin") !== c.origin || request.headers.get("sec-fetch-site") === "cross-site") return refuse(403);
+  if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") return refuse(415);
+  const reader = request.body?.getReader();
+  if (!reader) return refuse(400);
+  const chunks: Uint8Array[] = [];
+  let bytes = 0;
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    bytes += value.byteLength;
+    if (bytes > 8192) { await reader.cancel(); return refuse(413); }
+    chunks.push(value);
+  }
+  const body = Buffer.concat(chunks).toString("utf8");
+  const scoped = new Headers(request.headers);
+  const current = cookieReader(scoped.get("cookie"))(c.names.session);
+  scoped.delete("cookie");
+  if (current && SESSION_TOKEN.test(current)) scoped.set("cookie", "sm_session=" + current);
+  const result = await post(new Request(request.url, { method: "POST", headers: scoped, body }), { params: Promise.resolve({ action }) });
+  const take = cookieReader(result.headers.getSetCookie().map(line => line.split(";")[0]).join("; "));
+  const link = take("__Host-sm-ledvery-link");
+  if (result.status === 409 && link && CHALLENGE_ID.test(link) && action.endsWith("-finish")) {
+    const input = JSON.parse(body);
+    const next = c.returnPath(typeof input?.next === "string" ? input.next : "", "interactive");
+    const query = new URLSearchParams({ link });
+    if (next) query.set("next", next);
+    const response = Response.json({ success: false, error: { code: "LINK_REQUIRED" }, data: { redirect: c.accountPath + "?" + query } }, { status: 409, headers });
+    response.headers.append("set-cookie", setCookieHeader({ name: c.names.linkFlow, value: sealLinkChallenge(link, c.key, c.now()), maxAge: READER_SSO_LINK_SECONDS }));
+    return response;
+  }
+  const response = new Response(result.body, { status: result.status, headers });
+  const token = take("sm_session");
+  if (result.ok && token && action.endsWith("-finish")) {
+    if (!SESSION_TOKEN.test(token)) return refuse(503);
+    const changes: CookieInstruction[] = [{ name: c.names.session, value: token, maxAge: 7 * 86400 }];
+    for (const name of [c.names.signedOut, c.names.ssoChecked, c.names.pending, c.names.flow, c.names.linkFlow, c.names.linkCode]) changes.push(clear(name));
+    rememberMethod(changes, action === "email-finish" ? "email" : "phone");
+    for (const change of changes) response.headers.append("set-cookie", setCookieHeader(change));
+  }
+  return response;
 }

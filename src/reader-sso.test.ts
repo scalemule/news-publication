@@ -15,6 +15,7 @@ import {
   openPendingSession,
   openReaderFlow,
   precedence,
+  readerCardAction,
   readerSsoBootFlags,
   readerSsoCookieNames,
   sealLinkChallenge,
@@ -336,6 +337,7 @@ describe("completeSignIn", () => {
       { name: names.signedOut, value: "", maxAge: 0 },
       { name: names.ssoChecked, value: "", maxAge: 0 },
       { name: names.pending, value: "", maxAge: 0 },
+      { name: "__Host-sm-ledvery-last", value: "google", maxAge: 2592000 },
     ]);
     expect(h.calls.map((c) => c.path.split("?")[0])).toEqual(["/v1/auth/oauth/ledvery/callback", "/v1/auth/me"]);
     expect(h.events).toEqual([{ name: "reader_signin_completed", properties: { method: "google", mode: "interactive", is_new: "true", transaction: "ab" } }]);
@@ -630,5 +632,43 @@ describe("configured OAuth callback", () => {
     const h=harness();h.config.callbackPath=callbackPath;
     await expect(startSignIn(h.config,{mode:"interactive",cookies:jar({})})).rejects.toThrow("local pathname");
     expect(h.calls).toHaveLength(0);
+  });
+});
+
+describe("reader card bridge", () => {
+  const make = (origin = ORIGIN) => new Request(ORIGIN + "/api/news/card/email-finish", {
+    method: "POST", headers: { origin, "content-type": "application/json", cookie: names.session + "=current; sm_session=other; unrelated=value" },
+    body: JSON.stringify({ next: "//outside.example" }),
+  });
+  const settings = () => ({ ...harness().config, enabled: true, emailSignIn: true });
+
+  it("accepts only same-site code actions with the configured channels", async () => {
+    const post = vi.fn();
+    expect((await readerCardAction(settings(), make("https://other.test"), "email-finish", post)).status).toBe(403);
+    expect((await readerCardAction(settings(), make(), "phone-start", post)).status).toBe(404);
+    expect((await readerCardAction(settings(), make(), "link", post)).status).toBe(404);
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it("isolates reader cookies, preserves host-only sessions and records success separately", async () => {
+    const r = await readerCardAction(settings(), make(), "email-finish", async request => {
+      expect(request.headers.get("cookie")).toBe("sm_session=current");
+      const response = Response.json({ success: true });
+      response.headers.append("set-cookie", "sm_session=new-token; HttpOnly");
+      response.headers.append("set-cookie", "extra=unrelated");
+      return response;
+    });
+    expect(r.headers.getSetCookie()).toContainEqual(expect.stringContaining(names.session + "=new-token; Path=/; HttpOnly; Secure"));
+    expect(r.headers.getSetCookie()).toContainEqual(expect.stringContaining("__Host-sm-ledvery-last=email; Path=/; Secure"));
+    expect(r.headers.get("set-cookie")).not.toMatch(/sm_session=|extra=/);
+    expect(await r.text()).not.toContain("new-token");
+  });
+
+  it("seals ownership challenges without remembering a failed login", async () => {
+    const r = await readerCardAction(settings(), make(), "email-finish", async () =>
+      Response.json({}, { status: 409, headers: { "set-cookie": "__Host-sm-ledvery-link=challenge-42; HttpOnly" } }));
+    expect((await r.json()).data.redirect).toBe("/account?link=challenge-42");
+    expect(openLinkChallenge(cookieReader(r.headers.get("set-cookie"))(names.linkFlow), KEY, NOW)).toBe("challenge-42");
+    expect(r.headers.get("set-cookie")).not.toMatch(/sm-ledvery-last/);
   });
 });
