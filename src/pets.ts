@@ -213,8 +213,16 @@ export const WALK_LENGTHS = [
   [120, "2 hours"],
 ] as const;
 export const WALK_PLACE_MAX = 120;
-/** How far ahead a walk can be listed, in days. */
+/** How far ahead a walk can be listed, in days, unless the community says otherwise. */
 export const WALK_DAYS_AHEAD = 60;
+/** The longest a walk can last, in hours, unless the community says otherwise. */
+export const WALK_LONGEST_HOURS = 4;
+/** A pet community's rules for walks its neighbors list. A community without
+ * them (`config.neighbor_walks` unset) takes none. */
+export type NeighborWalkRules = {
+  longest_hours?: number | null;
+  days_ahead?: number | null;
+};
 /** Why a meeting place cannot be listed, or "" when it can. The store applies
  * the same rule; this says it before the form is sent. */
 export function walkPlaceProblem(value: string): string {
@@ -222,11 +230,31 @@ export function walkPlaceProblem(value: string): string {
   if (!text) return "Say where the walk meets.";
   if (Array.from(text).length > WALK_PLACE_MAX)
     return `Keep the place to ${WALK_PLACE_MAX} characters.`;
-  if (/[@＠﹫#]/.test(text) || /\/\/|www\.|http/i.test(text))
+  const name =
+    "Name a public place, such as a park entrance. Leave out street numbers and phone numbers.";
+  // Control characters and characters a page does not show.
+  if (
+    /[\p{Cc}\u00ad\u034f\u061c\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/u.test(
+      text,
+    ) ||
+    !/\p{L}/u.test(text)
+  )
+    return name;
+  // Judged in compatibility form, so a full-width sign counts as its plain self.
+  const plain = text.normalize("NFKC").toLowerCase();
+  if (
+    /[@#/\\]/.test(plain) ||
+    /http|www\./.test(plain) ||
+    /[\p{L}\p{N}]\.[\p{L}\p{N}]/u.test(plain)
+  )
     return "Name the place only. Leave out links and email addresses.";
-  // Three numerals in a row read as a street number or part of a phone number.
-  if (/\p{N}{3}/u.test(text))
-    return "Name a public place, such as a park entrance. Leave out street numbers and phone numbers.";
+  // A street number first, three numerals in a row, or more than four in all.
+  if (
+    /^#?\d+(-?[a-z])?[,.]?(\s|$)/.test(plain) ||
+    /\p{N}{3}/u.test(plain) ||
+    (plain.match(/\p{N}/gu) || []).length > 4
+  )
+    return name;
   return "";
 }
 /** What a neighbor's walk is called on cards and pages. */

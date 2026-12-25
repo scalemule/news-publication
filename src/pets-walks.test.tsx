@@ -106,6 +106,8 @@ describe("a neighbor's walk", () => {
     for (const place of [
       "Mitchell Park, by the dog run",
       "Pier 39 entrance",
+      "St. Mary's Park, north gate",
+      "Lake Merritt, 12th Street entrance",
       "Парк Золотые Ворота, главный вход",
       "金门公园 东门",
       "Crissy Field 🐾 east lot",
@@ -116,12 +118,29 @@ describe("a neighbor's walk", () => {
       "",
       "   ",
       "1250 Main Street",
+      "12 Oak St",
+      "5 Elm Street, blue house",
+      "99 Main Street Apt 4B",
+      "１２５０ Main Street",
       "call 4155550123",
+      "41 55 55 01 23",
+      "4-1-5-5-5-5-0-1-2-3",
+      "call 41\u200b55\u200b55\u200b01\u200b23",
+      "Park\u202egate",
+      "\u200b",
+      "🐾🐾",
       "١٢٣٤ شارع",
       "me@example.com",
+      "me＠example.com",
       "https://example.com/meet",
+      "ｈｔｔｐｓ：／／ｅｘａｍｐｌｅ．ｃｏｍ",
       "www.example.com",
+      "example.com/meet",
+      "telegram t.me/joe",
+      "IG: dogwalker.sf",
+      "meet.example.com",
       "Unit #4 lobby",
+      "Unit ＃4 lobby",
       "п".repeat(WALK_PLACE_MAX + 1),
     ])
       expect(walkPlaceProblem(place), place).not.toBe("");
@@ -276,6 +295,25 @@ describe("the walk form", () => {
       "/pets/browse/walks",
     );
   });
+  it("follows the community's own limits on length and notice", () => {
+    vi.stubGlobal("fetch", vi.fn());
+    render(
+      <PetWalkForm
+        communities={communities}
+        policy={policy}
+        rules={{ longest_hours: 1, days_ahead: 7 }}
+      />,
+    );
+    const lengths = Array.from(
+      (screen.getByLabelText(/How long/) as HTMLSelectElement).options,
+    ).map((option) => option.value);
+    expect(lengths).toEqual(["30", "45", "60"]);
+    fireEvent.change(screen.getByLabelText(/Day and time/), {
+      target: { value: later(24 * 9) },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send for review" }));
+    expect(screen.getByText("List a walk up to 7 days ahead.")).toBeTruthy();
+  });
   it("changes a listed walk in place with its current revision", async () => {
     const calls: { url: string; method?: string; body: Record<string, unknown> }[] = [];
     vi.stubGlobal(
@@ -313,7 +351,9 @@ describe("walk pages", () => {
   const collection = {
     areas: communities,
     submission_policy: policy,
+    config: { neighbor_walks: {} },
   };
+  const closed = { areas: communities, submission_policy: policy, config: {} };
   it("lists walks that have not started, soonest first, with a way to list one", async () => {
     const sooner = walk();
     const later = walk({ name: "Dog walk at the pier" });
@@ -359,6 +399,35 @@ describe("walk pages", () => {
     );
     expect(html).toContain("No walks are listed yet. Yours could be the first.");
     expect(html).toContain('href="/pets/submit?kind=walk"');
+  });
+  it("offers no walk form where the community has not opened walks to neighbors", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) =>
+        Response.json({
+          data: url.includes("/pets?")
+            ? { items: [walk()], next_cursor: null }
+            : url.includes("/pets/mine")
+              ? { items: [], next_cursor: null }
+              : closed,
+        }),
+      ),
+    );
+    const list = renderToStaticMarkup(
+      await PetBrowsePage({ scope, kind: "walks", query: {} }),
+    );
+    expect(list).toContain("Meet at Парк 🐾 main gate.");
+    expect(list).not.toContain("List a walk");
+    const form = renderToStaticMarkup(
+      await PetSubmitPage({ scope, signedIn: true, kind: "walk" }),
+    );
+    expect(form).toContain("Walks are not open here yet.");
+    expect(form).not.toContain("Where to meet");
+    const general = renderToStaticMarkup(
+      await PetSubmitPage({ scope, signedIn: true }),
+    );
+    expect(general).toContain("Pet name");
+    expect(general).not.toContain("List a walk");
   });
   it("opens the walk form for kind=walk, and keeps the sign-in return on it", async () => {
     const signedOut = renderToStaticMarkup(

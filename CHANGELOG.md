@@ -1,10 +1,11 @@
 ## 0.0.159
 
 - **A neighbor can list a dog walk.** `PetWalkForm` (in `pets-forms`) takes a town, a public place to meet, a day and time, a length and a few words, and sends it for editorial review as an event of type `walk` with `content.meeting_place` and no organization. It needs ScaleMule Knowledge with neighbor walks (scalemule-knowledge #114); before that the store refuses it.
+- Walks are a setting of the pet community (`config.neighbor_walks` on the public collection, with its own `longest_hours` and `days_ahead`). Where it is unset, the pages show the walks that are listed and offer no form; where it is set, the form follows its limits.
 - `PetSubmitPage` takes `kind`: `kind="walk"` opens the walk form, and editing a listed walk opens it too. The general form links to it.
 - `PetBrowsePage` has a `walks` list (`petBrowseLabels.walks`): the calendar's walk events that have not started, soonest first, with "List a walk". A host that routes `browse/<kind>` from `petBrowseLabels` serves `/pets/browse/walks` with no other change.
 - `PetEventCard` and `PetStoryPage` show a neighbor's walk with its time, its place, its length and the walk safety note, and no organization line. An event's page heading is now its name, without "Meet".
-- `isNeighborWalk`, `walkPlaceProblem`, `walkName`, `WALK_LENGTHS`, `WALK_PLACE_MAX`, `WALK_DAYS_AHEAD` in `pets`; `PetContent.meeting_place`.
+- `isNeighborWalk`, `walkPlaceProblem`, `walkName`, `WALK_LENGTHS`, `WALK_PLACE_MAX`, `WALK_DAYS_AHEAD`, `WALK_LONGEST_HOURS` and the `NeighborWalkRules` type in `pets`; `PetContent.meeting_place`.
 - When the pet store refuses a field, the form shows the store's own sentence about it instead of "We couldn’t complete that request". Only that part of the answer is passed on.
 - Still to do before a wider cut: "I'm going" with a head count, a reminder before the walk, and a map of walks.
 

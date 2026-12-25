@@ -12,6 +12,7 @@ import {
   petPhotoSources,
   safePetLink,
   resolvePetCommunity,
+  type NeighborWalkRules,
   type PetCommunity,
   type PetResource,
   type OwnPetResource,
@@ -62,6 +63,8 @@ export const standalonePetPaths: PetPluginPaths = {
 type Collection = {
   areas: PetCommunity[];
   submission_policy: { version: string; text: string; guidelines: string };
+  /** Set when the community lets its neighbors list dog walks. */
+  config?: { neighbor_walks?: NeighborWalkRules | null };
 };
 export function petCollectionRequest<T>(scope: PetScope, suffix = "") {
   return petRequest<T>(
@@ -334,11 +337,24 @@ export async function PetSubmitPage({
         currentHome && !collection.areas.some((a) => a.id === currentHome.id)
           ? [...collection.areas, currentHome]
           : collection.areas;
+      const walkRules = collection.config?.neighbor_walks;
       form =
         edit && !initial ? (
           <p>This contribution is unavailable. Open it from My pets.</p>
+        ) : (walk || (initial && isNeighborWalk(initial))) && !walkRules ? (
+          <section className="paw-form">
+            <h1>Walks are not open here yet.</h1>
+            <p>
+              This community does not take walks from neighbors yet. You can
+              still see the walks that are listed.
+            </p>
+            <a className="paw-button" href={walks}>
+              See walks
+            </a>
+          </section>
         ) : walk || (initial && isNeighborWalk(initial)) ? (
           <PetWalkForm
+            rules={walkRules}
             communities={editCommunities}
             policy={collection.submission_policy}
             initial={initial}
@@ -350,7 +366,7 @@ export async function PetSubmitPage({
           />
         ) : (
           <>
-            {!edit && (
+            {!edit && walkRules && (
               <p className="paw-intro">
                 Planning a dog walk with neighbors?{" "}
                 <a
@@ -654,7 +670,7 @@ export async function PetBrowsePage({
           )}
           <button>{walks ? "Find walks" : "Browse"}</button>
         </form>
-        {walks && (
+        {walks && collection.config?.neighbor_walks && (
           <p>
             <a
               className="paw-button"
@@ -690,9 +706,12 @@ export async function PetBrowsePage({
         ) : (
           <p className="paw-empty">
             {walks
-              ? chosen
-                ? `No walks are listed in ${chosen.name} yet. Yours could be the first.`
-                : "No walks are listed yet. Yours could be the first."
+              ? (chosen
+                  ? `No walks are listed in ${chosen.name} yet.`
+                  : "No walks are listed yet.") +
+                (collection.config?.neighbor_walks
+                  ? " Yours could be the first."
+                  : "")
               : "No reviewed public contributions match these filters."}
           </p>
         )}

@@ -13,9 +13,11 @@ import {
   PET_SAFETY,
   WALK_DAYS_AHEAD,
   WALK_LENGTHS,
+  WALK_LONGEST_HOURS,
   WALK_PLACE_MAX,
   walkName,
   walkPlaceProblem,
+  type NeighborWalkRules,
   type OwnPetResource,
   type PetCommunity,
   type PetContent,
@@ -1107,7 +1109,11 @@ export function PetOwnerActions({
 }
 
 /** What is wrong with one field of the walk form, in words for the person filling it in. */
-function walkFieldMessage(control: FieldControl, now: number): string {
+function walkFieldMessage(
+  control: FieldControl,
+  now: number,
+  daysAhead: number,
+): string {
   const label = control.dataset.fieldLabel || "";
   const value = control.value.trim();
   if (control instanceof HTMLInputElement && control.type === "checkbox")
@@ -1120,8 +1126,8 @@ function walkFieldMessage(control: FieldControl, now: number): string {
     const starts = new Date(value).getTime();
     if (!value || !Number.isFinite(starts)) return "Choose the day and time.";
     if (starts <= now) return "Choose a time that has not passed.";
-    if (starts - now > WALK_DAYS_AHEAD * 86400000)
-      return `List a walk up to ${WALK_DAYS_AHEAD} days ahead.`;
+    if (starts - now > daysAhead * 86400000)
+      return `List a walk up to ${daysAhead} days ahead.`;
     return "";
   }
   if (label === "What to expect")
@@ -1138,6 +1144,7 @@ export function PetWalkForm({
   apiPath = "/api/pets",
   accountUrl = "/account",
   walksUrl,
+  rules,
   onSaved,
 }: {
   communities: PetCommunity[];
@@ -1147,9 +1154,13 @@ export function PetWalkForm({
   apiPath?: string;
   accountUrl?: string;
   walksUrl?: string;
+  /** The community's own limits, from `config.neighbor_walks`. */
+  rules?: NeighborWalkRules | null;
   onSaved?: (id: string) => void;
 }) {
   const formRef = useRef<HTMLFormElement>(null);
+  const daysAhead = rules?.days_ahead || WALK_DAYS_AHEAD,
+    longest = (rules?.longest_hours || WALK_LONGEST_HOURS) * 60;
   const started = initial?.content.event;
   const before =
     started &&
@@ -1264,11 +1275,12 @@ export function PetWalkForm({
         </div>
       </section>
     );
-  const lengths: (readonly [number, string])[] = WALK_LENGTHS.some(
+  const offered = WALK_LENGTHS.filter(([value]) => value <= longest);
+  const lengths: (readonly [number, string])[] = offered.some(
     ([value]) => value === minutes,
   )
-    ? [...WALK_LENGTHS]
-    : [...WALK_LENGTHS, [minutes, `${minutes} minutes`] as const];
+    ? offered
+    : [...offered, [minutes, `${minutes} minutes`] as const];
   return (
     <FieldErrors.Provider
       value={{
@@ -1299,7 +1311,7 @@ export function PetWalkForm({
               )
             )
               continue;
-            const message = walkFieldMessage(element, now);
+            const message = walkFieldMessage(element, now, daysAhead);
             if (message) {
               errors[element.id] = message;
               first ||= element;
