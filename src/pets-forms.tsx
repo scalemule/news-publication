@@ -15,6 +15,7 @@ import {
   WALK_LENGTHS,
   WALK_LONGEST_HOURS,
   WALK_PLACE_MAX,
+  walkWordsProblem,
   walkName,
   walkPlaceProblem,
   type NeighborWalkRules,
@@ -1131,7 +1132,7 @@ function walkFieldMessage(
     return "";
   }
   if (label === "What to expect")
-    return value ? "" : "Tell neighbors what to expect.";
+    return value ? walkWordsProblem(value) : "Tell neighbors what to expect.";
   return "";
 }
 /** A neighbor lists a dog walk: a public place, a time and a few words.
@@ -1161,7 +1162,8 @@ export function PetWalkForm({
   const formRef = useRef<HTMLFormElement>(null);
   const daysAhead = rules?.days_ahead || WALK_DAYS_AHEAD,
     longest = (rules?.longest_hours || WALK_LONGEST_HOURS) * 60;
-  const started = initial?.content.event;
+  const started = initial?.content.event,
+    startedAt = started?.starts_at;
   const before =
     started &&
     Math.round(
@@ -1185,8 +1187,13 @@ export function PetWalkForm({
   const [earliest, setEarliest] = useState("");
   useEffect(() => {
     setEarliest(localDateTime(new Date().toISOString()));
-    if (started) setWhen(localDateTime(started.starts_at));
-  }, [started]);
+    if (startedAt) setWhen(localDateTime(startedAt));
+  }, [startedAt]);
+  // The confirmation takes the place of the form: move focus to it.
+  const done = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (saved) done.current?.focus();
+  }, [saved]);
   const revision = useRef(initial?.revision);
   // One key for one walk as written: a retry of the same words is the same
   // request, and changed words are a new one.
@@ -1258,7 +1265,9 @@ export function PetWalkForm({
     return (
       <section className="paw-form" role="status">
         <PawMark size={56} />
-        <h1>Your walk is with our editors.</h1>
+        <h1 ref={done} tabIndex={-1}>
+          Your walk is with our editors.
+        </h1>
         <p>
           It appears on the Walks page once an editor approves it. You can
           change it or take it down from your submissions.

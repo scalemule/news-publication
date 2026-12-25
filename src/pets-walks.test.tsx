@@ -14,6 +14,7 @@ import {
   petHeadline,
   walkName,
   walkPlaceProblem,
+  walkWordsProblem,
   WALK_PLACE_MAX,
   type OwnPetResource,
   type PetResource,
@@ -144,6 +145,27 @@ describe("a neighbor's walk", () => {
       "п".repeat(WALK_PLACE_MAX + 1),
     ])
       expect(walkPlaceProblem(place), place).not.toBe("");
+  });
+  it("is described without a way to reach its host", () => {
+    for (const story of [
+      "An easy loop on leash. Friendly dogs welcome.",
+      "Dogs under 30 lbs, 2.5 miles, 9:30-10:30, about 45 minutes.",
+      "Лёгкая прогулка 🐕 小型犬歓迎",
+      "Meet by the S.F. Zoo sign. We walk rain or shine!",
+    ])
+      expect(walkWordsProblem(story), story).toBe("");
+    for (const story of [
+      "Text me at 415 555 0123",
+      "Text (415) 555-0123 to join",
+      "Call ４１５.５５５.０１２３",
+      "Write me@example.com",
+      "Details at example.com/walk",
+      "Find me on Instagram",
+      "DM joe_walks for the route",
+      "Join here: https://example.com",
+      "Park\u202egate",
+    ])
+      expect(walkWordsProblem(story), story).toContain("Leave out phone numbers");
   });
   it("is called after its place, within the store's name limit and on whole characters", () => {
     expect(walkName("  Mitchell   Park ")).toBe("Dog walk at Mitchell Park");
@@ -308,11 +330,15 @@ describe("the walk form", () => {
       (screen.getByLabelText(/How long/) as HTMLSelectElement).options,
     ).map((option) => option.value);
     expect(lengths).toEqual(["30", "45", "60"]);
+    fireEvent.change(screen.getByLabelText(/What to expect/), {
+      target: { value: "Text me at 415 555 0123" },
+    });
     fireEvent.change(screen.getByLabelText(/Day and time/), {
       target: { value: later(24 * 9) },
     });
     fireEvent.click(screen.getByRole("button", { name: "Send for review" }));
     expect(screen.getByText("List a walk up to 7 days ahead.")).toBeTruthy();
+    expect(screen.getByText(/Neighbors join by coming to the place/)).toBeTruthy();
   });
   it("changes a listed walk in place with its current revision", async () => {
     const calls: { url: string; method?: string; body: Record<string, unknown> }[] = [];

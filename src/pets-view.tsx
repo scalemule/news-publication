@@ -301,6 +301,33 @@ export function PetEventCard(props: ResourceProps) {
     </div>
   );
 }
+/** When and where a neighbor's walk meets, for its own page. Renders nothing
+ * for anything else. */
+export function PetWalkWhen({ resource }: { resource: PetResource }) {
+  const event = resource.content.event;
+  if (!event || !isNeighborWalk(resource)) return null;
+  const minutes = Math.max(
+    1,
+    Math.round(
+      (Date.parse(event.ends_at) - Date.parse(event.starts_at)) / 60000,
+    ),
+  );
+  return (
+    <p className="paw-source">
+      <time dateTime={event.starts_at}>
+        {new Date(event.starts_at).toLocaleString("en-US", {
+          timeZone: "America/Los_Angeles",
+          dateStyle: "full",
+          timeStyle: "short",
+        })}
+      </time>{" "}
+      · Pacific time
+      <br />
+      Meet at {resource.content.meeting_place!.trim()}. About {minutes}{" "}
+      minutes. Organized by a neighbor, free to join.
+    </p>
+  );
+}
 export function PawOfTheWeekCard(
   props: ResourceProps & { pageHeading?: boolean },
 ) {

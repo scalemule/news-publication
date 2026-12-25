@@ -25,6 +25,7 @@ import {
   LostPetNotice,
   AdoptionListingCard,
   PetEventCard,
+  PetWalkWhen,
 } from "./pets-view";
 // Separate package entry points preserve React Server Component/client boundaries.
 import {
@@ -485,28 +486,7 @@ export function PetStoryPage({
             </figure>
           );
         })}
-        {c.event && isNeighborWalk(resource) && (
-          <p className="paw-source">
-            <time dateTime={c.event.starts_at}>
-              {new Date(c.event.starts_at).toLocaleString("en-US", {
-                timeZone: "America/Los_Angeles",
-                dateStyle: "full",
-                timeStyle: "short",
-              })}
-            </time>{" "}
-            · Pacific time
-            <br />
-            Meet at {c.meeting_place!.trim()}. About{" "}
-            {Math.max(
-              1,
-              Math.round(
-                (Date.parse(c.event.ends_at) - Date.parse(c.event.starts_at)) /
-                  60000,
-              ),
-            )}{" "}
-            minutes. Organized by a neighbor, free to join.
-          </p>
-        )}
+        <PetWalkWhen resource={resource} />
         <p>{c.story}</p>
         {isNeighborWalk(resource) && (
           <aside className="paw-safety">

@@ -211,6 +211,8 @@ export const WALK_LENGTHS = [
   [60, "1 hour"],
   [90, "1 hour 30 minutes"],
   [120, "2 hours"],
+  [180, "3 hours"],
+  [240, "4 hours"],
 ] as const;
 export const WALK_PLACE_MAX = 120;
 /** How far ahead a walk can be listed, in days, unless the community says otherwise. */
@@ -223,8 +225,72 @@ export type NeighborWalkRules = {
   longest_hours?: number | null;
   days_ahead?: number | null;
 };
-/** Why a meeting place cannot be listed, or "" when it can. The store applies
- * the same rule; this says it before the form is sent. */
+// The store's rule for a walk, said before the form is sent. Keep the two in
+// step: scalemule-knowledge `community_maps/pets/model.rs`.
+const WALK_INVISIBLE =
+  /[\p{Cc}\u00ad\u034f\u061c\u115f\u1160\u180e\u200b\u200e\u200f\u202a-\u202e\u2060-\u206f\u2800\u3164\ufeff\uffa0]/u;
+const WALK_STREET_WORDS = new Set(
+  "st street ave av avenue rd road blvd boulevard dr drive ln lane ct court way pl place ter terrace cir circle apt apartment unit suite ste".split(
+    " ",
+  ),
+);
+const WALK_CONTACT_WORDS = new Set(
+  "instagram insta ig telegram whatsapp snapchat tiktok wechat venmo gmail yahoo hotmail outlook dm".split(
+    " ",
+  ),
+);
+/** Text as a person reads it: compatibility form, lower case, without the
+ * joiners and variation marks that sit unseen between two characters. */
+function walkAsRead(value: string): string {
+  return value
+    .normalize("NFKC")
+    .replace(/[\u200c\u200d\ufe00-\ufe0f\u{e0100}-\u{e01ef}]/gu, "")
+    .replace(/\u3002/g, ".")
+    .toLowerCase();
+}
+const walkBare = (word: string) =>
+  word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+/** "12", "12b", "12-50": a number as it stands on a house. */
+function walkHouseNumber(word: string): boolean {
+  const bare = walkBare(word);
+  return (
+    /^\p{N}[\p{N}\p{L}-]*$/u.test(bare) &&
+    (bare.match(/\p{L}/gu) || []).length <= 1
+  );
+}
+/** A link, a mailbox or a handle. */
+function walkReachesAPerson(plain: string): boolean {
+  if (/[@\\_]|\/\/|http|www\.|dot com/.test(plain)) return true;
+  for (const word of plain.split(/\s+/)) {
+    if (
+      WALK_CONTACT_WORDS.has(walkBare(word)) ||
+      (word.includes(".") && word.includes("/")) ||
+      /^\.[\p{L}\p{N}]/u.test(word)
+    )
+      return true;
+  }
+  // A dot inside a word, unless it joins initials ("J.F.K.") or a decimal.
+  for (const [, before, after] of plain.matchAll(
+    /([\p{L}\p{N}]+)(?=\.([\p{L}\p{N}]+))/gu,
+  )) {
+    const initials =
+      Array.from(before).length === 1 && Array.from(after).length === 1;
+    const decimal = /^\p{N}+$/u.test(before) && /^\p{N}+$/u.test(after);
+    if (!initials && !decimal) return true;
+  }
+  return false;
+}
+/** Seven or more digits written together or in groups: a phone number. */
+function walkPhoneNumber(plain: string): boolean {
+  let digits = 0;
+  for (const c of plain) {
+    if (/\p{N}/u.test(c)) {
+      if (++digits >= 7) return true;
+    } else if (!/[\s\-.()+]/.test(c)) digits = 0;
+  }
+  return false;
+}
+/** Why a meeting place cannot be listed, or "" when it can. */
 export function walkPlaceProblem(value: string): string {
   const text = value.split(/\s+/).filter(Boolean).join(" ");
   if (!text) return "Say where the walk meets.";
@@ -232,30 +298,42 @@ export function walkPlaceProblem(value: string): string {
     return `Keep the place to ${WALK_PLACE_MAX} characters.`;
   const name =
     "Name a public place, such as a park entrance. Leave out street numbers and phone numbers.";
-  // Control characters and characters a page does not show.
-  if (
-    /[\p{Cc}\u00ad\u034f\u061c\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/u.test(
-      text,
-    ) ||
-    !/\p{L}/u.test(text)
-  )
+  if (WALK_INVISIBLE.test(text) || !/\p{L}/u.test(text)) return name;
+  const plain = walkAsRead(text);
+  if (/[@＠﹫#]/.test(text) || plain.includes("#") || walkReachesAPerson(plain))
+    return "Name the place in plain words. Leave out links, email addresses, @ and #.";
+  // Three numerals in a row, or more than four in all.
+  if (/\p{N}{3}/u.test(plain) || (plain.match(/\p{N}/gu) || []).length > 4)
     return name;
-  // Judged in compatibility form, so a full-width sign counts as its plain self.
-  const plain = text.normalize("NFKC").toLowerCase();
-  if (
-    /[@#/\\]/.test(plain) ||
-    /http|www\./.test(plain) ||
-    /[\p{L}\p{N}]\.[\p{L}\p{N}]/u.test(plain)
-  )
-    return "Name the place only. Leave out links and email addresses.";
-  // A street number first, three numerals in a row, or more than four in all.
-  if (
-    /^#?\d+(-?[a-z])?[,.]?(\s|$)/.test(plain) ||
-    /\p{N}{3}/u.test(plain) ||
-    (plain.match(/\p{N}/gu) || []).length > 4
-  )
-    return name;
+  // A house number first, or a number beside a street word in the same clause.
+  const words = plain.split(/\s+/);
+  const street = (word?: string) =>
+    word !== undefined && WALK_STREET_WORDS.has(walkBare(word));
+  const endsClause = (word: string) => /[,;]$/.test(word);
+  if (walkHouseNumber(words[0])) return name;
+  for (let at = 0; at < words.length; at++) {
+    if (!walkHouseNumber(words[at])) continue;
+    let follows = false;
+    if (!endsClause(words[at]))
+      for (const next of words.slice(at + 1, at + 4)) {
+        if (street(next)) follows = true;
+        if (follows || endsClause(next)) break;
+      }
+    if (follows || (at > 0 && street(words[at - 1]))) return name;
+  }
   return "";
+}
+/** Why a walk's description cannot be listed, or "" when it can: neighbors
+ * join by coming to the place, so it carries no way to reach the host. */
+export function walkWordsProblem(value: string): string {
+  const plain = walkAsRead(value);
+  return /[\u00ad\u034f\u061c\u115f\u1160\u180e\u200b\u200e\u200f\u202a-\u202e\u2060-\u206f\u2800\u3164\ufeff\uffa0]/u.test(
+    value,
+  ) ||
+    walkReachesAPerson(plain) ||
+    walkPhoneNumber(plain)
+    ? "Leave out phone numbers, links and other ways to reach you. Neighbors join by coming to the place."
+    : "";
 }
 /** What a neighbor's walk is called on cards and pages. */
 export function walkName(place: string): string {
