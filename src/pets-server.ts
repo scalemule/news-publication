@@ -90,19 +90,38 @@ export async function petRequest<T>(
     redirect: "error",
     signal: AbortSignal.timeout(15000),
   });
-  if (!response.ok)
+  if (!response.ok) {
+    // What the store says about a field it refused is written for the person
+    // filling in the form ("Name a public place to meet…"): pass that on.
+    let refused = "";
+    if (response.status === 400)
+      try {
+        const told = (await response.json())?.error;
+        const words =
+          told?.code === "INVALID_INPUT" && typeof told.message === "string"
+            ? /^Invalid input for field 'community_maps': (.{1,200})$/su.exec(
+                told.message,
+              )?.[1]
+            : undefined;
+        if (words) refused = words;
+      } catch {
+        refused = "";
+      }
     throw new PetRequestError(
       response.status,
-      response.status === 401
-        ? "Please sign in to continue."
-        : response.status === 404
-          ? "This pet resource is not available."
-          : response.status === 409
-            ? "This contribution changed. Reload before saving."
-            : response.status === 429
-              ? "Please wait before trying again."
-              : "We couldn’t complete that request. Please try again.",
+      refused
+        ? refused
+        : response.status === 401
+          ? "Please sign in to continue."
+          : response.status === 404
+            ? "This pet resource is not available."
+            : response.status === 409
+              ? "This contribution changed. Reload before saving."
+              : response.status === 429
+                ? "Please wait before trying again."
+                : "We couldn’t complete that request. Please try again.",
     );
+  }
   const json = await response.json();
   return json?.data ?? json;
 }

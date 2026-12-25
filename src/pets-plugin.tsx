@@ -6,6 +6,7 @@ import {
   PET_SAFETY,
   petCredit,
   petHeadline,
+  isNeighborWalk,
   petPlace,
   shelterPhone,
   petPhotoSources,
@@ -29,6 +30,7 @@ import {
   PetSignIn,
   PetOwnerActions,
   PetSubmissionForm,
+  PetWalkForm,
 } from "@scalemule/news-publication/pets-forms";
 import {
   PetPreferencesForm,
@@ -261,6 +263,7 @@ export async function PetSubmitPage({
   paths = publicationPetPaths,
   edit,
   community,
+  kind,
   submissionsEnabled = true,
 }: {
   scope: PetScope;
@@ -268,13 +271,18 @@ export async function PetSubmitPage({
   paths?: PetPluginPaths;
   edit?: string;
   community?: string;
+  /** "walk" opens the form for a neighbor's dog walk. */
+  kind?: string;
   submissionsEnabled?: boolean;
 }) {
   let form: React.ReactNode;
+  const walk = kind === "walk" && !edit;
+  const walks = paths.browse + "/walks";
   const next =
     paths.submit +
     "?" +
     new URLSearchParams({
+      ...(walk ? { kind: "walk" } : {}),
       ...(edit ? { edit } : {}),
       ...(community ? { community } : {}),
     });
@@ -291,10 +299,17 @@ export async function PetSubmitPage({
   else if (!signedIn)
     form = (
       <section className="paw-form">
-        <h1>
-          A familiar sign-in.
-          <br />A new place to belong.
-        </h1>
+        {walk ? (
+          <>
+            <h1>List a dog walk.</h1>
+            <p>Sign in to list a walk for your neighbors.</p>
+          </>
+        ) : (
+          <h1>
+            A familiar sign-in.
+            <br />A new place to belong.
+          </h1>
+        )}
         <PetSignIn returnTo={next} />
       </section>
     );
@@ -322,22 +337,53 @@ export async function PetSubmitPage({
       form =
         edit && !initial ? (
           <p>This contribution is unavailable. Open it from My pets.</p>
-        ) : (
-          <PetSubmissionForm
+        ) : walk || (initial && isNeighborWalk(initial)) ? (
+          <PetWalkForm
             communities={editCommunities}
             policy={collection.submission_policy}
-            profiles={own.items.filter((p) => p.kind === "profile")}
             initial={initial}
             defaultCommunity={
               collection.areas.find((a) => a.slug === community)?.id
             }
             accountUrl={paths.account}
+            walksUrl={walks}
           />
+        ) : (
+          <>
+            {!edit && (
+              <p className="paw-intro">
+                Planning a dog walk with neighbors?{" "}
+                <a
+                  href={
+                    paths.submit +
+                    "?" +
+                    new URLSearchParams({
+                      kind: "walk",
+                      ...(community ? { community } : {}),
+                    })
+                  }
+                >
+                  List a walk
+                </a>
+                .
+              </p>
+            )}
+            <PetSubmissionForm
+              communities={editCommunities}
+              policy={collection.submission_policy}
+              profiles={own.items.filter((p) => p.kind === "profile")}
+              initial={initial}
+              defaultCommunity={
+                collection.areas.find((a) => a.slug === community)?.id
+              }
+              accountUrl={paths.account}
+            />
+          </>
         );
     } catch (error) {
       form = (
         <section className="paw-form">
-          <h1>Let’s meet your pet.</h1>
+          <h1>{walk ? "List a dog walk." : "Let’s meet your pet."}</h1>
           <LoadError error={error} retry={next} account={paths.account} />
         </section>
       );
@@ -423,7 +469,34 @@ export function PetStoryPage({
             </figure>
           );
         })}
+        {c.event && isNeighborWalk(resource) && (
+          <p className="paw-source">
+            <time dateTime={c.event.starts_at}>
+              {new Date(c.event.starts_at).toLocaleString("en-US", {
+                timeZone: "America/Los_Angeles",
+                dateStyle: "full",
+                timeStyle: "short",
+              })}
+            </time>{" "}
+            · Pacific time
+            <br />
+            Meet at {c.meeting_place!.trim()}. About{" "}
+            {Math.max(
+              1,
+              Math.round(
+                (Date.parse(c.event.ends_at) - Date.parse(c.event.starts_at)) /
+                  60000,
+              ),
+            )}{" "}
+            minutes. Organized by a neighbor, free to join.
+          </p>
+        )}
         <p>{c.story}</p>
+        {isNeighborWalk(resource) && (
+          <aside className="paw-safety">
+            <p>{PET_SAFETY.walks}</p>
+          </aside>
+        )}
         {c.personality && <p>{c.personality}</p>}
         {c.activities.length > 0 && (
           <p>Favorite things: {c.activities.join(", ")}.</p>
@@ -480,7 +553,11 @@ export function PetStoryPage({
           signedIn={signedIn}
           accountUrl={paths.account}
         />
-        <a href={paths.home}>More community pets</a>
+        {isNeighborWalk(resource) ? (
+          <a href={paths.browse + "/walks"}>More walks</a>
+        ) : (
+          <a href={paths.home}>More community pets</a>
+        )}
       </article>
     </Shell>
   );
@@ -493,6 +570,7 @@ export const petBrowseLabels: Record<string, string> = {
   celebration: "Little milestones. Lasting memories.",
   adoption: "A new chapter starts with hello.",
   event: "Good things to get together for.",
+  walks: "Fresh air. Familiar faces.",
 };
 export async function PetBrowsePage({
   scope,
@@ -509,14 +587,31 @@ export async function PetBrowsePage({
   try {
     const collection = await petCollectionRequest<Collection>(scope),
       chosen = resolvePetCommunity(collection.areas, query.community);
-    const filter = new URLSearchParams({ kind });
+    const walks = kind === "walks";
+    // Walks are the calendar's walk events that have not started yet.
+    const filter = new URLSearchParams(
+      walks
+        ? {
+            kind: "event",
+            event_type: "walk",
+            starts_after: new Date().toISOString(),
+          }
+        : { kind },
+    );
     if (chosen) filter.set("area_id", chosen.id);
-    for (const key of ["after", "species", "category"])
+    for (const key of walks ? ["after"] : ["after", "species", "category"])
       if (query[key]) filter.set(key, query[key]!);
     const result = await petCollectionRequest<{
       items: PetResource[];
       next_cursor: string | null;
     }>(scope, "/pets?" + filter);
+    // The soonest walk first; the store lists a page newest-listed first.
+    if (walks)
+      result.items.sort((a, b) =>
+        (a.content.event?.starts_at || "").localeCompare(
+          b.content.event?.starts_at || "",
+        ),
+      );
     const Card =
       kind === "lost_found"
         ? LostPetNotice
@@ -524,7 +619,7 @@ export async function PetBrowsePage({
           ? PetCelebrationCard
           : kind === "adoption"
             ? AdoptionListingCard
-            : kind === "event"
+            : kind === "event" || walks
               ? PetEventCard
               : PetProfileCard;
     const next = new URLSearchParams(
@@ -547,12 +642,35 @@ export async function PetBrowsePage({
               ))}
             </select>
           </label>
-          <label>
-            Species
-            <input name="species" maxLength={50} defaultValue={query.species} />
-          </label>
-          <button>Browse</button>
+          {!walks && (
+            <label>
+              Species
+              <input
+                name="species"
+                maxLength={50}
+                defaultValue={query.species}
+              />
+            </label>
+          )}
+          <button>{walks ? "Find walks" : "Browse"}</button>
         </form>
+        {walks && (
+          <p>
+            <a
+              className="paw-button"
+              href={
+                paths.submit +
+                "?" +
+                new URLSearchParams({
+                  kind: "walk",
+                  ...(chosen ? { community: chosen.slug } : {}),
+                })
+              }
+            >
+              List a walk
+            </a>
+          </p>
+        )}
         {result.items.length ? (
           <div className="paw-gallery">
             {result.items.map((r) => (
@@ -571,12 +689,17 @@ export async function PetBrowsePage({
           </div>
         ) : (
           <p className="paw-empty">
-            No reviewed public contributions match these filters.
+            {walks
+              ? chosen
+                ? `No walks are listed in ${chosen.name} yet. Yours could be the first.`
+                : "No walks are listed yet. Yours could be the first."
+              : "No reviewed public contributions match these filters."}
           </p>
         )}
         {kind === "lost_found" && result.items.length > 0 && (
           <p className="paw-safety">{PET_SAFETY.recovery}</p>
         )}
+        {walks && <p className="paw-safety">{PET_SAFETY.walks}</p>}
         {result.next_cursor && (
           <a className="paw-button" href={"?" + next}>
             Next page

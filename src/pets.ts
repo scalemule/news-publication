@@ -38,6 +38,8 @@ export type PetContent = {
     cost: "free" | "paid" | "unknown";
     cost_verified: boolean;
   } | null;
+  /** Where a neighbor's walk gathers: a public place by name, never an address. */
+  meeting_place?: string | null;
 };
 /** One measured copy of a photo on the public CDN, as ScaleMule Photos made it. */
 export type PetPhotoCopy = {
@@ -184,7 +186,56 @@ export function petHeadline(resource: PetResource): string {
     if (resource.listing?.named === false) return `${c.name}.`;
     return `${resource.kind === "lost" ? "Lost" : "Found"}: ${c.name}.`;
   }
+  // An event is called what its organizer called it.
+  if (resource.kind === "event") return c.name;
   return `Meet ${c.name}.`;
+}
+/** A walk a neighbor lists: an event of type "walk" that names a public place
+ * to meet in place of an official organization. */
+export function isNeighborWalk(resource: {
+  kind: string;
+  content: PetContent;
+}): boolean {
+  const c = resource.content;
+  return (
+    resource.kind === "event" &&
+    !c.source &&
+    Boolean(c.meeting_place?.trim()) &&
+    c.event?.event_type === "walk"
+  );
+}
+/** How long a neighbor's walk can be listed for, in minutes, with what the form calls each. */
+export const WALK_LENGTHS = [
+  [30, "30 minutes"],
+  [45, "45 minutes"],
+  [60, "1 hour"],
+  [90, "1 hour 30 minutes"],
+  [120, "2 hours"],
+] as const;
+export const WALK_PLACE_MAX = 120;
+/** How far ahead a walk can be listed, in days. */
+export const WALK_DAYS_AHEAD = 60;
+/** Why a meeting place cannot be listed, or "" when it can. The store applies
+ * the same rule; this says it before the form is sent. */
+export function walkPlaceProblem(value: string): string {
+  const text = value.split(/\s+/).filter(Boolean).join(" ");
+  if (!text) return "Say where the walk meets.";
+  if (Array.from(text).length > WALK_PLACE_MAX)
+    return `Keep the place to ${WALK_PLACE_MAX} characters.`;
+  if (/[@＠﹫#]/.test(text) || /\/\/|www\.|http/i.test(text))
+    return "Name the place only. Leave out links and email addresses.";
+  // Three numerals in a row read as a street number or part of a phone number.
+  if (/\p{N}{3}/u.test(text))
+    return "Name a public place, such as a park entrance. Leave out street numbers and phone numbers.";
+  return "";
+}
+/** What a neighbor's walk is called on cards and pages. */
+export function walkName(place: string): string {
+  const text = place.split(/\s+/).filter(Boolean).join(" ");
+  return Array.from("Dog walk at " + text)
+    .slice(0, 100)
+    .join("")
+    .trim();
 }
 /** A shelter's own line, for a link and for reading: "+19256088400" → "(925) 608-8400". */
 export function shelterPhone(

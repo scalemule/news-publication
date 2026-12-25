@@ -2,6 +2,7 @@ import React from "react";
 import { PawBayIllustration } from "./pets-art";
 import {
   adoptionAvailability,
+  isNeighborWalk,
   PET_SAFETY,
   petCredit,
   petPlace,
@@ -256,15 +257,18 @@ export function AdoptionListingCard(props: ResourceProps) {
 }
 export function PetEventCard(props: ResourceProps) {
   const event = props.resource.content.event,
-    source = props.resource.content.source;
+    source = props.resource.content.source,
+    walk = isNeighborWalk(props.resource);
   return (
     <div>
       <ResourceCard
         {...props}
         label={
-          props.resource.origin === "organizer"
-            ? "Pet event"
-            : "Pet community event"
+          walk
+            ? "Neighborhood dog walk"
+            : props.resource.origin === "organizer"
+              ? "Pet event"
+              : "Pet community event"
         }
       />
       {event && (
@@ -278,11 +282,13 @@ export function PetEventCard(props: ResourceProps) {
           </time>{" "}
           · Pacific time
           <br />
-          {event.cost_verified && event.cost === "free"
-            ? "Verified free event"
-            : event.cost_verified && event.cost === "paid"
-              ? "Paid event — check official pricing"
-              : "Check the official organization for cost"}
+          {walk
+            ? `Meet at ${props.resource.content.meeting_place!.trim()}. Organized by a neighbor, free to join.`
+            : event.cost_verified && event.cost === "free"
+              ? "Verified free event"
+              : event.cost_verified && event.cost === "paid"
+                ? "Paid event — check official pricing"
+                : "Check the official organization for cost"}
         </p>
       )}
       {source && (
