@@ -310,6 +310,15 @@ and its current reader token. Mount publication pages at `/pets/account`,
 `/pets/submit`, `/pets/:id` and `/pets/browse/:kind`. `native` on the publication
 section, references and calendar keeps resource links inside the publication.
 
+Neighbors can list a dog walk: `PetSubmitPage` with `kind="walk"` shows
+`PetWalkForm` (a town, a public place to meet, a time, a length, a few words),
+and `PetBrowsePage` with `kind="walks"` lists the walks that have not started.
+A walk is an event of type `walk` with `content.meeting_place` and no
+organization; an editor approves it before it is public. Pass the page's
+`kind` query value through to `PetSubmitPage`, and export `POST`, `PUT` and
+`DELETE` as well as `GET` from the host's `/api/pets` route, or nothing can
+be saved.
+
 Configure `createPawAuthHandler` with the host’s existing `sessionCookie`,
 `callbackPath` and `accountPath`. An existing callback should dispatch to this
 handler only when `openPawFlow(pawCookie(request, PAW_FLOW_COOKIE), state, key)`

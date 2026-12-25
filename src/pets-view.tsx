@@ -2,6 +2,7 @@ import React from "react";
 import { PawBayIllustration } from "./pets-art";
 import {
   adoptionAvailability,
+  isNeighborWalk,
   PET_SAFETY,
   petCredit,
   petPlace,
@@ -256,15 +257,18 @@ export function AdoptionListingCard(props: ResourceProps) {
 }
 export function PetEventCard(props: ResourceProps) {
   const event = props.resource.content.event,
-    source = props.resource.content.source;
+    source = props.resource.content.source,
+    walk = isNeighborWalk(props.resource);
   return (
     <div>
       <ResourceCard
         {...props}
         label={
-          props.resource.origin === "organizer"
-            ? "Pet event"
-            : "Pet community event"
+          walk
+            ? "Neighborhood dog walk"
+            : props.resource.origin === "organizer"
+              ? "Pet event"
+              : "Pet community event"
         }
       />
       {event && (
@@ -278,11 +282,13 @@ export function PetEventCard(props: ResourceProps) {
           </time>{" "}
           · Pacific time
           <br />
-          {event.cost_verified && event.cost === "free"
-            ? "Verified free event"
-            : event.cost_verified && event.cost === "paid"
-              ? "Paid event — check official pricing"
-              : "Check the official organization for cost"}
+          {walk
+            ? `Meet at ${props.resource.content.meeting_place!.trim()}. Organized by a neighbor, free to join.`
+            : event.cost_verified && event.cost === "free"
+              ? "Verified free event"
+              : event.cost_verified && event.cost === "paid"
+                ? "Paid event — check official pricing"
+                : "Check the official organization for cost"}
         </p>
       )}
       {source && (
@@ -293,6 +299,33 @@ export function PetEventCard(props: ResourceProps) {
         </p>
       )}
     </div>
+  );
+}
+/** When and where a neighbor's walk meets, for its own page. Renders nothing
+ * for anything else. */
+export function PetWalkWhen({ resource }: { resource: PetResource }) {
+  const event = resource.content.event;
+  if (!event || !isNeighborWalk(resource)) return null;
+  const minutes = Math.max(
+    1,
+    Math.round(
+      (Date.parse(event.ends_at) - Date.parse(event.starts_at)) / 60000,
+    ),
+  );
+  return (
+    <p className="paw-source">
+      <time dateTime={event.starts_at}>
+        {new Date(event.starts_at).toLocaleString("en-US", {
+          timeZone: "America/Los_Angeles",
+          dateStyle: "full",
+          timeStyle: "short",
+        })}
+      </time>{" "}
+      · Pacific time
+      <br />
+      Meet at {resource.content.meeting_place!.trim()}. About {minutes}{" "}
+      minutes. Organized by a neighbor, free to join.
+    </p>
   );
 }
 export function PawOfTheWeekCard(

@@ -11,6 +11,14 @@ import {
   PET_CELEBRATIONS,
   PET_PHOTO_CATEGORIES,
   PET_SAFETY,
+  WALK_DAYS_AHEAD,
+  WALK_LENGTHS,
+  WALK_LONGEST_HOURS,
+  WALK_PLACE_MAX,
+  walkWordsProblem,
+  walkName,
+  walkPlaceProblem,
+  type NeighborWalkRules,
   type OwnPetResource,
   type PetCommunity,
   type PetContent,
@@ -1098,5 +1106,356 @@ export function PetOwnerActions({
       )}
       {error && <p role="alert">{error}</p>}
     </div>
+  );
+}
+
+/** What is wrong with one field of the walk form, in words for the person filling it in. */
+function walkFieldMessage(
+  control: FieldControl,
+  now: number,
+  daysAhead: number,
+): string {
+  const label = control.dataset.fieldLabel || "";
+  const value = control.value.trim();
+  if (control instanceof HTMLInputElement && control.type === "checkbox")
+    return control.checked
+      ? ""
+      : "Accept the publication permission to continue.";
+  if (label === "Town") return value ? "" : "Choose the town.";
+  if (label === "Where to meet") return walkPlaceProblem(value);
+  if (label === "Day and time") {
+    const starts = new Date(value).getTime();
+    if (!value || !Number.isFinite(starts)) return "Choose the day and time.";
+    if (starts <= now) return "Choose a time that has not passed.";
+    if (starts - now > daysAhead * 86400000)
+      return `List a walk up to ${daysAhead} days ahead.`;
+    return "";
+  }
+  if (label === "What to expect")
+    return value ? walkWordsProblem(value) : "Tell neighbors what to expect.";
+  return "";
+}
+/** A neighbor lists a dog walk: a public place, a time and a few words.
+ * It is saved for editorial review, like every contribution. */
+export function PetWalkForm({
+  communities,
+  policy,
+  initial,
+  defaultCommunity,
+  apiPath = "/api/pets",
+  accountUrl = "/account",
+  walksUrl,
+  rules,
+  onSaved,
+}: {
+  communities: PetCommunity[];
+  policy: Policy;
+  initial?: OwnPetResource;
+  defaultCommunity?: string;
+  apiPath?: string;
+  accountUrl?: string;
+  walksUrl?: string;
+  /** The community's own limits, from `config.neighbor_walks`. */
+  rules?: NeighborWalkRules | null;
+  onSaved?: (id: string) => void;
+}) {
+  const formRef = useRef<HTMLFormElement>(null);
+  const daysAhead = rules?.days_ahead || WALK_DAYS_AHEAD,
+    longest = (rules?.longest_hours || WALK_LONGEST_HOURS) * 60;
+  const started = initial?.content.event,
+    startedAt = started?.starts_at;
+  const before =
+    started &&
+    Math.round(
+      (Date.parse(started.ends_at) - Date.parse(started.starts_at)) / 60000,
+    );
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [community, setCommunity] = useState(
+      initial?.area_id || defaultCommunity || "",
+    ),
+    [place, setPlace] = useState(initial?.content.meeting_place || ""),
+    [when, setWhen] = useState(""),
+    [minutes, setMinutes] = useState<number>(
+      before && before > 0 ? before : 60,
+    ),
+    [story, setStory] = useState(initial?.content.story || ""),
+    [consent, setConsent] = useState(false),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState(""),
+    [saved, setSaved] = useState(false);
+  // The device's own clock and time zone are known only in the browser.
+  const [earliest, setEarliest] = useState("");
+  useEffect(() => {
+    setEarliest(localDateTime(new Date().toISOString()));
+    if (startedAt) setWhen(localDateTime(startedAt));
+  }, [startedAt]);
+  // The confirmation takes the place of the form: move focus to it.
+  const done = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (saved) done.current?.focus();
+  }, [saved]);
+  const revision = useRef(initial?.revision);
+  // One key for one walk as written: a retry of the same words is the same
+  // request, and changed words are a new one.
+  const sent = useRef<{ key: string; words: string } | null>(null);
+  async function save() {
+    setBusy(true);
+    setError("");
+    try {
+      const starts = new Date(when);
+      const input = {
+        area_id: community,
+        kind: "event",
+        content: {
+          name: walkName(place),
+          species: "Dog",
+          story: story.trim(),
+          breed: "",
+          personality: "",
+          activities: [],
+          category: "",
+          attribution: "",
+          meeting_place: place.split(/\s+/).filter(Boolean).join(" "),
+          event: {
+            starts_at: starts.toISOString(),
+            ends_at: new Date(starts.getTime() + minutes * 60000).toISOString(),
+            event_type: "walk",
+            cost: "unknown",
+            cost_verified: false,
+          },
+        },
+        profile_id: null,
+        visibility: "public",
+        submit: true,
+        consent: { version: policy.version, accepted: true },
+      };
+      let id: string;
+      if (initial) {
+        const result = await call<{ id: string; revision: number }>(
+          `${apiPath}/${initial.id}`,
+          "PUT",
+          { ...input, expected_revision: revision.current },
+        );
+        revision.current = result.revision;
+        id = result.id;
+      } else {
+        const words = JSON.stringify(input);
+        if (sent.current?.words !== words)
+          sent.current = { key: crypto.randomUUID(), words };
+        id = (
+          await call<{ id: string }>(apiPath, "POST", {
+            ...input,
+            idempotency_key: sent.current.key,
+          })
+        ).id;
+      }
+      setSaved(true);
+      onSaved?.(id);
+    } catch (e) {
+      setError(
+        e instanceof Error
+          ? e.message
+          : "We couldn’t save this walk. Please try again.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (saved)
+    return (
+      <section className="paw-form" role="status">
+        <PawMark size={56} />
+        <h1 ref={done} tabIndex={-1}>
+          Your walk is with our editors.
+        </h1>
+        <p>
+          It appears on the Walks page once an editor approves it. You can
+          change it or take it down from your submissions.
+        </p>
+        <div className="paw-form-actions">
+          {walksUrl && (
+            <a className="paw-button" href={walksUrl}>
+              See walks
+            </a>
+          )}
+          <a className="paw-text-link" href={accountUrl}>
+            View your submissions
+          </a>
+        </div>
+      </section>
+    );
+  const offered = WALK_LENGTHS.filter(([value]) => value <= longest);
+  const lengths: (readonly [number, string])[] = offered.some(
+    ([value]) => value === minutes,
+  )
+    ? offered
+    : [...offered, [minutes, `${minutes} minutes`] as const];
+  return (
+    <FieldErrors.Provider
+      value={{
+        errors: fieldErrors,
+        clear: (id) =>
+          setFieldErrors((old) => {
+            const next = { ...old };
+            delete next[id];
+            return next;
+          }),
+      }}
+    >
+      <form
+        ref={formRef}
+        noValidate
+        className="paw-form paw-submission"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const errors: Record<string, string> = {};
+          let first: FieldControl | undefined;
+          const now = Date.now();
+          for (const element of Array.from(event.currentTarget.elements)) {
+            if (
+              !(
+                element instanceof HTMLInputElement ||
+                element instanceof HTMLSelectElement ||
+                element instanceof HTMLTextAreaElement
+              )
+            )
+              continue;
+            const message = walkFieldMessage(element, now, daysAhead);
+            if (message) {
+              errors[element.id] = message;
+              first ||= element;
+            }
+          }
+          setFieldErrors(errors);
+          if (first) {
+            first.focus();
+            return;
+          }
+          void save();
+        }}
+      >
+        <header className="paw-form-intro">
+          <h1 tabIndex={-1}>
+            {initial ? "Change your walk." : "List a dog walk."}
+          </h1>
+          <p className="paw-form-description">
+            Pick a public place and a time. An editor checks it, then
+            neighbors can see it.
+          </p>
+          <p className="paw-safety">{PET_SAFETY.walks}</p>
+        </header>
+        <div className="paw-form-body">
+          <PetField>
+            Town
+            <select
+              required
+              value={community}
+              onChange={(e) => setCommunity(e.target.value)}
+            >
+              <option value="">Choose a town</option>
+              {communities.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </PetField>
+          <PetField>
+            Where to meet
+            <input
+              required
+              maxLength={WALK_PLACE_MAX}
+              value={place}
+              placeholder="Mitchell Park, by the dog run"
+              autoComplete="off"
+              aria-describedby="paw-walk-place-help"
+              onChange={(e) => setPlace(e.target.value)}
+            />
+          </PetField>
+          <small id="paw-walk-place-help">
+            A public place by name, such as a park entrance or a trailhead.
+            Never a home address.
+          </small>
+          <PetField>
+            Day and time
+            <input
+              type="datetime-local"
+              required
+              min={earliest || undefined}
+              value={when}
+              aria-describedby="paw-walk-time-help"
+              onChange={(e) => setWhen(e.target.value)}
+            />
+          </PetField>
+          <small id="paw-walk-time-help">
+            In this device’s time zone. Pages show it in Pacific time.
+          </small>
+          <PetField>
+            How long
+            <select
+              value={minutes}
+              onChange={(e) => setMinutes(Number(e.target.value))}
+            >
+              {lengths.map(([value, words]) => (
+                <option key={value} value={value}>
+                  {words}
+                </option>
+              ))}
+            </select>
+          </PetField>
+          <PetField>
+            What to expect
+            <textarea
+              required
+              rows={4}
+              maxLength={1000}
+              value={story}
+              placeholder="An easy loop on paved paths. Friendly dogs of every size are welcome."
+              aria-describedby="paw-walk-story-help"
+              onChange={(e) => setStory(e.target.value)}
+            />
+          </PetField>
+          <small id="paw-walk-story-help">
+            Pace, distance and which dogs it suits. Keep phone numbers and
+            email addresses out.
+          </small>
+          <details>
+            <summary>Publication permission and guidelines</summary>
+            <p>{policy.text}</p>
+            <p>{policy.guidelines}</p>
+          </details>
+          <PetField className="paw-consent">
+            <input
+              type="checkbox"
+              required
+              checked={consent}
+              onChange={(e) => setConsent(e.target.checked)}
+            />
+            <span>
+              I have read and accept the publication permission. The walk
+              meets in a public place.
+            </span>
+          </PetField>
+          {Object.keys(fieldErrors).length > 0 && (
+            <p role="alert" className="paw-validation-summary">
+              A few details need your attention. Check the fields above.
+            </p>
+          )}
+          {error && (
+            <p role="alert" className="paw-error">
+              {error}
+            </p>
+          )}
+          <div className="paw-form-actions">
+            <button disabled={busy} type="submit">
+              {busy ? "Sending…" : "Send for review"}
+            </button>
+          </div>
+          <p className="paw-form-endnote">
+            Your walk stays private until an editor approves it.
+          </p>
+        </div>
+      </form>
+    </FieldErrors.Provider>
   );
 }

@@ -38,6 +38,8 @@ export type PetContent = {
     cost: "free" | "paid" | "unknown";
     cost_verified: boolean;
   } | null;
+  /** Where a neighbor's walk gathers: a public place by name, never an address. */
+  meeting_place?: string | null;
 };
 /** One measured copy of a photo on the public CDN, as ScaleMule Photos made it. */
 export type PetPhotoCopy = {
@@ -184,7 +186,162 @@ export function petHeadline(resource: PetResource): string {
     if (resource.listing?.named === false) return `${c.name}.`;
     return `${resource.kind === "lost" ? "Lost" : "Found"}: ${c.name}.`;
   }
+  // An event is called what its organizer called it.
+  if (resource.kind === "event") return c.name;
   return `Meet ${c.name}.`;
+}
+/** A walk a neighbor lists: an event of type "walk" that names a public place
+ * to meet in place of an official organization. */
+export function isNeighborWalk(resource: {
+  kind: string;
+  content: PetContent;
+}): boolean {
+  const c = resource.content;
+  return (
+    resource.kind === "event" &&
+    !c.source &&
+    Boolean(c.meeting_place?.trim()) &&
+    c.event?.event_type === "walk"
+  );
+}
+/** How long a neighbor's walk can be listed for, in minutes, with what the form calls each. */
+export const WALK_LENGTHS = [
+  [30, "30 minutes"],
+  [45, "45 minutes"],
+  [60, "1 hour"],
+  [90, "1 hour 30 minutes"],
+  [120, "2 hours"],
+  [180, "3 hours"],
+  [240, "4 hours"],
+] as const;
+export const WALK_PLACE_MAX = 120;
+/** How far ahead a walk can be listed, in days, unless the community says otherwise. */
+export const WALK_DAYS_AHEAD = 60;
+/** The longest a walk can last, in hours, unless the community says otherwise. */
+export const WALK_LONGEST_HOURS = 4;
+/** A pet community's rules for walks its neighbors list. A community without
+ * them (`config.neighbor_walks` unset) takes none. */
+export type NeighborWalkRules = {
+  longest_hours?: number | null;
+  days_ahead?: number | null;
+};
+// The store's rule for a walk, said before the form is sent. Keep the two in
+// step: scalemule-knowledge `community_maps/pets/model.rs`.
+const WALK_INVISIBLE =
+  /[\p{Cc}\u00ad\u034f\u061c\u115f\u1160\u180e\u200b\u200e\u200f\u202a-\u202e\u2060-\u206f\u2800\u3164\ufeff\uffa0]/u;
+const WALK_STREET_WORDS = new Set(
+  "st street ave av avenue rd road blvd boulevard dr drive ln lane ct court way pl place ter terrace cir circle apt apartment unit suite ste".split(
+    " ",
+  ),
+);
+const WALK_CONTACT_WORDS = new Set(
+  "instagram insta ig telegram whatsapp snapchat tiktok wechat venmo gmail yahoo hotmail outlook dm".split(
+    " ",
+  ),
+);
+/** Text as a person reads it: compatibility form, lower case, without the
+ * joiners and variation marks that sit unseen between two characters. */
+function walkAsRead(value: string): string {
+  return value
+    .normalize("NFKC")
+    .replace(/[\u200c\u200d\ufe00-\ufe0f\u{e0100}-\u{e01ef}]/gu, "")
+    .replace(/\u3002/g, ".")
+    .toLowerCase();
+}
+const walkBare = (word: string) =>
+  word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+/** "12", "12b", "12-50": a number as it stands on a house. */
+function walkHouseNumber(word: string): boolean {
+  const bare = walkBare(word);
+  return (
+    /^\p{N}[\p{N}\p{L}-]*$/u.test(bare) &&
+    (bare.match(/\p{L}/gu) || []).length <= 1
+  );
+}
+/** A link, a mailbox or a handle. */
+function walkReachesAPerson(plain: string): boolean {
+  if (/[@\\_]|\/\/|http|www\.|dot com/.test(plain)) return true;
+  for (const word of plain.split(/\s+/)) {
+    if (
+      WALK_CONTACT_WORDS.has(walkBare(word)) ||
+      (word.includes(".") && word.includes("/")) ||
+      /^\.[\p{L}\p{N}]/u.test(word)
+    )
+      return true;
+  }
+  // A dot inside a word, unless it joins initials ("J.F.K.") or a decimal.
+  for (const [, before, after] of plain.matchAll(
+    /([\p{L}\p{N}]+)(?=\.([\p{L}\p{N}]+))/gu,
+  )) {
+    const initials =
+      Array.from(before).length === 1 && Array.from(after).length === 1;
+    const decimal = /^\p{N}+$/u.test(before) && /^\p{N}+$/u.test(after);
+    if (!initials && !decimal) return true;
+  }
+  return false;
+}
+/** Seven or more digits written together or in groups: a phone number. */
+function walkPhoneNumber(plain: string): boolean {
+  let digits = 0;
+  for (const c of plain) {
+    if (/\p{N}/u.test(c)) {
+      if (++digits >= 7) return true;
+    } else if (!/[\s\-.()+]/.test(c)) digits = 0;
+  }
+  return false;
+}
+/** Why a meeting place cannot be listed, or "" when it can. */
+export function walkPlaceProblem(value: string): string {
+  const text = value.split(/\s+/).filter(Boolean).join(" ");
+  if (!text) return "Say where the walk meets.";
+  if (Array.from(text).length > WALK_PLACE_MAX)
+    return `Keep the place to ${WALK_PLACE_MAX} characters.`;
+  const name =
+    "Name a public place, such as a park entrance. Leave out street numbers and phone numbers.";
+  if (WALK_INVISIBLE.test(text) || !/\p{L}/u.test(text)) return name;
+  const plain = walkAsRead(text);
+  if (/[@＠﹫#]/.test(text) || plain.includes("#") || walkReachesAPerson(plain))
+    return "Name the place in plain words. Leave out links, email addresses, @ and #.";
+  // Three numerals in a row, or more than four in all.
+  if (/\p{N}{3}/u.test(plain) || (plain.match(/\p{N}/gu) || []).length > 4)
+    return name;
+  // A house number first, or a number beside a street word in the same clause.
+  const words = plain.split(/\s+/);
+  const street = (word?: string) =>
+    word !== undefined && WALK_STREET_WORDS.has(walkBare(word));
+  const endsClause = (word: string) => /[,;]$/.test(word);
+  if (walkHouseNumber(words[0])) return name;
+  for (let at = 0; at < words.length; at++) {
+    if (!walkHouseNumber(words[at])) continue;
+    let follows = false;
+    if (!endsClause(words[at]))
+      for (const next of words.slice(at + 1, at + 4)) {
+        if (street(next)) follows = true;
+        if (follows || endsClause(next)) break;
+      }
+    if (follows || (at > 0 && street(words[at - 1]))) return name;
+  }
+  return "";
+}
+/** Why a walk's description cannot be listed, or "" when it can: neighbors
+ * join by coming to the place, so it carries no way to reach the host. */
+export function walkWordsProblem(value: string): string {
+  const plain = walkAsRead(value);
+  return /[\u00ad\u034f\u061c\u115f\u1160\u180e\u200b\u200e\u200f\u202a-\u202e\u2060-\u206f\u2800\u3164\ufeff\uffa0]/u.test(
+    value,
+  ) ||
+    walkReachesAPerson(plain) ||
+    walkPhoneNumber(plain)
+    ? "Leave out phone numbers, links and other ways to reach you. Neighbors join by coming to the place."
+    : "";
+}
+/** What a neighbor's walk is called on cards and pages. */
+export function walkName(place: string): string {
+  const text = place.split(/\s+/).filter(Boolean).join(" ");
+  return Array.from("Dog walk at " + text)
+    .slice(0, 100)
+    .join("")
+    .trim();
 }
 /** A shelter's own line, for a link and for reading: "+19256088400" → "(925) 608-8400". */
 export function shelterPhone(

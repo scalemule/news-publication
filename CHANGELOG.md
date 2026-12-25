@@ -1,3 +1,15 @@
+## 0.0.159
+
+- **A neighbor can list a dog walk.** `PetWalkForm` (in `pets-forms`) takes a town, a public place to meet, a day and time, a length and a few words, and sends it for editorial review as an event of type `walk` with `content.meeting_place` and no organization. It needs ScaleMule Knowledge with neighbor walks (scalemule-knowledge #114); before that the store refuses it.
+- Walks are a setting of the pet community (`config.neighbor_walks` on the public collection, with its own `longest_hours` and `days_ahead`). Where it is unset, the pages show the walks that are listed and offer no form; where it is set, the form follows its limits.
+- `PetSubmitPage` takes `kind`: `kind="walk"` opens the walk form, and editing a listed walk opens it too. The general form links to it.
+- `PetBrowsePage` has a `walks` list (`petBrowseLabels.walks`): the calendar's walk events that have not started, soonest first, with "List a walk". A host that routes `browse/<kind>` from `petBrowseLabels` serves `/pets/browse/walks` with no other change.
+- `PetEventCard` and `PetStoryPage` show a neighbor's walk with its time, its place, its length and the walk safety note, and no organization line. An event's page heading is now its name, without "Meet".
+- `isNeighborWalk`, `walkPlaceProblem`, `walkWordsProblem`, `walkName`, `WALK_LENGTHS`, `WALK_PLACE_MAX`, `WALK_DAYS_AHEAD`, `WALK_LONGEST_HOURS` and the `NeighborWalkRules` type in `pets`; `PetContent.meeting_place`. `PetWalkWhen` in `pets-view` shows when and where a walk meets, for a host with its own story page.
+- The place and the description follow the store's rule (kept in step with scalemule-knowledge `community_maps/pets/model.rs`): a public place by name, and no phone number, link, mailbox or handle in either.
+- When the pet store refuses a field, the form shows the store's own sentence about it instead of "We couldn’t complete that request". Only that part of the answer is passed on.
+- Still to do before a wider cut: "I'm going" with a head count, a reminder before the walk, and a map of walks.
+
 ## 0.0.156
 
 - Photo ads show their photograph undimmed, with no copy over it: above the copy in a narrow column or on a phone, beside it from 601 px. One 3:2 picture now works in every format. With a logo, the brand is one compact row: the mark, the name and a line under it. Photo mode only; typographic and artwork ads keep their layout. No change to markup or props.
