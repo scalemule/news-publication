@@ -296,11 +296,13 @@ export function AdUnit({
   className,
   eager = false,
   inquiryLink,
+  videoPlayer,
 }: {
   delivery: AdDelivery;
   placement: AdPlacementKey;
   className?: string;
   eager?: boolean;
+  videoPlayer?: React.ReactElement;
 } & AdInquiry) {
   const { content, format, brand } = delivery;
   if (!content || typeof content !== "object" || !delivery.delivery_id) return null;
@@ -379,18 +381,25 @@ export function AdUnit({
   );
 
   if (mode === "photo" && photo) {
+    const panel = <><Brand content={content} brand={brand} />{copy}{actions}</>;
+    const reel = placement === "sidebar" && format === "column" && delivery.about.kind === "house" && content.video && videoPlayer;
     return (
       <aside {...common}>
         {controls}
         <div className="sm-ad-box">
-          <a className="sm-ad-creative" href={href} rel={rel} referrerPolicy="no-referrer">
-            <Picture image={photo} eager={eager} className="sm-ad-photo" focal={content.focal} />
-            <span className="sm-ad-panel-copy">
-              <Brand content={content} brand={brand} />
-              {copy}
-              {actions}
-            </span>
-          </a>
+          {reel ? (
+            <div className="sm-ad-creative">
+              <div className="sm-ad-photo">{reel}</div>
+              <a className="sm-ad-panel-copy" href={href} rel={rel} referrerPolicy="no-referrer" style={{ color: "inherit", textDecoration: "none" }}>
+                {panel}
+              </a>
+            </div>
+          ) : (
+            <a className="sm-ad-creative" href={href} rel={rel} referrerPolicy="no-referrer">
+              <Picture image={photo} eager={eager} className="sm-ad-photo" focal={content.focal} />
+              <span className="sm-ad-panel-copy">{panel}</span>
+            </a>
+          )}
           {secondaryLink}
         </div>
       </aside>
@@ -420,14 +429,17 @@ export function AdSlot({
   className,
   eager,
   inquiryLink,
+  videoPlayer,
 }: {
   plan: AdPlan | null | undefined;
   placement: AdPlacementKey;
   className?: string;
   /** Above the fold: load the image eagerly. */
   eager?: boolean;
+  /** Optional inline player. Its controls must be independent of the click target. */
+  videoPlayer?: React.ReactElement;
 } & AdInquiry) {
   const delivery = plan?.deliveries?.[placement];
   if (!delivery) return null;
-  return <AdUnit delivery={delivery} placement={placement} className={className} eager={eager} inquiryLink={inquiryLink} />;
+  return <AdUnit delivery={delivery} placement={placement} className={className} eager={eager} videoPlayer={videoPlayer} inquiryLink={inquiryLink} />;
 }

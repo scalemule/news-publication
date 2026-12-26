@@ -196,6 +196,17 @@
           ],
           "description": "How the creative is drawn; default typographic. artwork falls back to photo, then typographic, for a format without art."
         },
+        "video": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["url", "seconds", "width", "height"],
+          "properties": {
+            "url": { "type": "string", "pattern": "^https://" },
+            "seconds": { "type": "number", "exclusiveMinimum": 0, "maximum": 30.5 },
+            "width": { "type": "integer", "minimum": 1 },
+            "height": { "type": "integer", "minimum": 1 }
+          }
+        },
         "image_wide": {
           "oneOf": [
             {

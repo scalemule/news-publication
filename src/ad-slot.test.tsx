@@ -452,3 +452,16 @@ describe("photo and artwork modes", () => {
     expect(render({ ...art, format: "credit_line" })).toContain("sm-ad--typographic");
   });
 });
+
+it("keeps playback outside the measured link and falls back to a still without a player", () => {
+  const unit = delivery("column");
+  unit.about.kind = "house";
+  unit.content.mode = "photo";
+  unit.content.video = { url: `https://api.scalemule.com/v1/videos/${DELIVERY}/playlist.m3u8`, width: 1080, height: 1920, seconds: 11 };
+  const host = document.createElement("div");
+  host.innerHTML = renderToStaticMarkup(<AdUnit delivery={unit} placement="sidebar" videoPlayer={<button>Unmute</button>} />);
+  expect(host.querySelector(".sm-ad-photo button")?.closest("a")).toBeNull();
+  expect(host.querySelector("a.sm-ad-panel-copy")?.getAttribute("href")).toBe(unit.href);
+  host.innerHTML = renderToStaticMarkup(<AdUnit delivery={unit} placement="sidebar" />);
+  expect(host.querySelector("a .sm-ad-photo")).toBeTruthy();
+});
