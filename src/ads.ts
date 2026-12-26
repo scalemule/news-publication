@@ -61,7 +61,7 @@ export type AdPlanRequest = {
   };
   placements: AdPlacementKey[];
   /** `device` lets a campaign reach only some devices; leave it out of a description many readers share. */
-  reader: { tier: AdMeasurementTier; device?: AdReaderDevice };
+  reader: { tier: AdMeasurementTier; device?: AdReaderDevice; web_trial?: boolean };
   /** Forwarded from `?sm_ad_preview=`; a signed token that forces one creative revision. */
   preview_token?: string;
 };
@@ -105,7 +105,11 @@ export const AD_ARTWORK_KEYS = Object.keys(AD_ARTWORK_BOXES) as AdArtworkKey[];
 
 export type AdArtwork = Partial<Record<AdArtworkKey, AdImage>>;
 
+export type AdVideo = { url: string; width: number; height: number; seconds: number };
+
 export type AdCreativeContent = {
+  /** Validated first-party stream on a house column with a still fallback. */
+  video?: AdVideo;
   advertiser: string;
   headline: string;
   description: string;
@@ -617,6 +621,15 @@ export function validateAdDelivery(value: unknown): AdWireDelivery | null {
   };
   if (isString(c.link_label)) content.link_label = c.link_label;
   if (isString(c.mode)) content.mode = c.mode as AdCreativeMode;
+  // Untrusted or obsolete video metadata leaves the approved poster intact.
+  if (d.format === "column" && about.kind === "house" && c.mode === "photo" && (wide || picture)) {
+    const v = c.video as Partial<AdVideo> | undefined;
+    const id = isString(v?.url) && /^https:\/\/api\.scalemule\.com\/v1\/videos\/([a-f0-9-]+)\/playlist\.m3u8$/.exec(v.url)?.[1];
+    if (v && isString(v.url) && isUuid7(id) && isCount(v.width) && isCount(v.height) &&
+        typeof v.seconds === "number" && v.seconds > 0 && v.seconds <= 30.5) {
+      content.video = { url: v.url, width: v.width, height: v.height, seconds: v.seconds };
+    }
+  }
   if (wide) content.image_wide = wide;
   if (tall) content.image_tall = tall;
   if (focal) content.focal = focal;

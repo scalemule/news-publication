@@ -155,18 +155,34 @@ describe("brand kit and creative modes", () => {
     expect(footerPalette(kit)).toEqual({ surface: "#edf1ed", ink: "#173d32", ink_muted: mixHex("#173d32", "#edf1ed", 0.35) });
     expect(footerPalette({ ...kit, footer: { surface: "#fafafa", ink: "#111111", ink_muted: "#555555" } })).toEqual({ surface: "#fafafa", ink: "#111111", ink_muted: "#555555" });
   });
+  const img = (width: number, height: number) => ({ url: "https://cdn.example.com/a.jpg", width, height });
   const base = {
     delivery_id: "0192f8a0-1234-7abc-8def-0123456789ab", flight_id: "0192f8a0-1234-7abc-8def-0123456789ac", creative_id: "0192f8a0-1234-7abc-8def-0123456789ad",
     revision: 1, format: "band", href: "/go/0192f8a0-1234-7abc-8def-0123456789ab", label: "advertisement", about: { advertiser: "A" },
     content: { advertiser: "A", headline: "H", description: "D", cta: "Go", logo: null, image: null },
   };
+  it("preserves only short house column streams with a poster and a first-party URL", () => {
+    const video = { url: `https://api.scalemule.com/v1/videos/${base.creative_id}/playlist.m3u8`, width: 1080, height: 1920, seconds: 11 };
+    const content = { ...base.content, image_wide: img(800, 600), mode: "photo", video };
+    const unit = { ...base, format: "column", about: { ...base.about, kind: "house" }, content };
+    expect(validateAdDelivery(unit)?.content.video).toEqual(video);
+    for (const other of [
+      { ...unit, format: "band" }, { ...unit, about: { ...base.about, kind: "direct" } },
+      { ...unit, content: { ...content, image_wide: null } },
+      ...[{ url: video.url.replace("api.", "other.") }, { seconds: 31 }, { width: 0 }].map(change =>
+        ({ ...unit, content: { ...content, video: { ...video, ...change } } })),
+    ]) {
+      const ad = validateAdDelivery(other);
+      expect(ad).not.toBeNull();
+      expect(ad?.content.video).toBeUndefined();
+    }
+  });
   it("keeps a delivery whose brand kit is malformed, in the default palette", () => {
     expect(validateAdDelivery({ ...base, brand: { surface: "green" } })?.brand).toBeUndefined();
     expect(validateAdDelivery({ ...base, brand: null })?.brand).toBeUndefined();
     expect(validateAdDelivery({ ...base, brand: kit })?.brand).toEqual(kit);
   });
   it("parses creative modes, photo images, focal point and box-exact artwork", () => {
-    const img = (width: number, height: number) => ({ url: "https://cdn.example.com/a.jpg", width, height });
     const d = validateAdDelivery({ ...base, content: { ...base.content, mode: "photo", image_wide: img(1200, 420), image_tall: img(300, 400), focal: { x: 0.3, y: 0.6 } } });
     expect(d?.content.mode).toBe("photo");
     expect(d?.content.image_wide?.width).toBe(1200);
